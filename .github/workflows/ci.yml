@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - run: npm run verify
+      - run: npm audit --audit-level=high
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - name: Start disposable Supabase with the locked CLI
+        run: npx supabase start -x studio,imgproxy,storage-api,supavisor,logflare,vector,postgres-meta
+      - name: Verify the browser journey and local mail
+        run: npm run test:stack
+      - if: always()
+        run: npx supabase stop --no-backup
