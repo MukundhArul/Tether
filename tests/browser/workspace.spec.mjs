@@ -34,6 +34,7 @@ async function fixture(page) {
     const json = (data) => route.fulfill({ json: data, headers: { 'Access-Control-Allow-Origin': '*' } });
     const body = req.postDataJSON();
     if (table === 'signup') {
+      expect(url.searchParams.get('redirect_to')).toBe(new URL('/', page.url()).href);
       return json({
         user,
         access_token: 'fixture',
