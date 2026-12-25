@@ -35,7 +35,8 @@ export async function handler(req: Request) {
   const { orgId, emails, lookup } = parsed ?? {};
   if (
     typeof orgId !== 'string' || !uuid.test(orgId) ||
-    (!lookup && (!Array.isArray(emails) || !emails.length || emails.length > 50))
+    (lookup !== undefined && emails !== undefined) ||
+    (lookup === undefined && (!Array.isArray(emails) || !emails.length || emails.length > 50))
   ) {
     return jsonResponse({ error: 'Invalid batch' }, 400);
   }
@@ -45,7 +46,7 @@ export async function handler(req: Request) {
   const from = Deno.env.get('EMAIL_FROM');
   if (!apiKey || !from) return jsonResponse({ error: 'Mail disabled' }, 503);
   const headers = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
-  if (lookup) {
+  if (lookup !== undefined) {
     if (typeof lookup !== 'string' || !uuid.test(lookup)) {
       return jsonResponse({ error: 'Invalid request ID' }, 400);
     }
@@ -60,8 +61,8 @@ export async function handler(req: Request) {
     const status = await fetch('https://api.resend.com/emails/' + providerId, {
       headers: { Authorization: 'Bearer ' + apiKey },
       signal: AbortSignal.timeout(8000),
-    });
-    if (!status.ok) return jsonResponse({ error: 'Provider status unavailable' }, 502);
+    }).catch(() => null);
+    if (!status?.ok) return jsonResponse({ error: 'Provider status unavailable' }, 502);
     const event = (await status.json()).last_event;
     if (typeof event !== 'string') return jsonResponse({ error: 'Unknown event' }, 502);
     const saved = await fetch(endpoint, {
@@ -73,15 +74,20 @@ export async function handler(req: Request) {
     return jsonResponse({ event });
   }
   const results = [];
+  let paused = false;
   for (const item of emails as Mail[]) {
     const { requestId, leadId, to, subject, body } = item || {};
+    if (paused) {
+      results.push({ requestId: typeof requestId === 'string' ? requestId : null, status: 'skipped' });
+      continue;
+    }
     if (
       typeof requestId !== 'string' || !uuid.test(requestId) || !Number.isSafeInteger(leadId) ||
       typeof to !== 'string' || to.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to) ||
       typeof subject !== 'string' || !subject.trim() || subject.length > 200 || /[\r\n]/.test(subject) ||
       typeof body !== 'string' || !body.trim() || body.length > 10000
     ) {
-      results.push({ requestId, status: 'failed' });
+      results.push({ requestId: typeof requestId === 'string' ? requestId : null, status: 'failed' });
       continue;
     }
     try {
@@ -99,6 +105,7 @@ export async function handler(req: Request) {
         }),
       });
       if (!reservation.ok) {
+        paused = reservation.status >= 500 || reservation.status === 429;
         results.push({ requestId, status: reservation.status >= 500 ? 'unknown' : 'failed' });
         continue;
       }
@@ -126,11 +133,12 @@ export async function handler(req: Request) {
       });
       if (!saved.ok || !(await saved.json()).length) throw new Error('Unconfirmed result');
       results.push({ requestId, status, messageId });
-      if (res.status === 429) break;
+      paused = status === 'unknown' || [401, 403, 429].includes(res.status);
     } catch {
+      paused = true;
       results.push({ requestId, status: 'unknown' });
     }
   }
-  return jsonResponse({ results });
+  return jsonResponse({ results, paused });
 }
 if (import.meta.main) Deno.serve(handler);

@@ -89,7 +89,7 @@ export function EmailProvider({ children }) {
       );
     }
     const count = (status) => logs.filter((l) => l.status === status).length;
-    const complete = !count('unknown') && !count('failed');
+    const complete = !count('unknown') && !count('failed') && !count('skipped');
     for (const item of logs) {
       if (complete || item.status === 'failed') pending.current.delete(item.key);
     }
@@ -98,6 +98,7 @@ export function EmailProvider({ children }) {
       logs,
       deliveryMode: live ? 'edge' : 'log',
       sentCount: count('accepted'),
+      skippedCount: count('skipped'),
       failedCount: count('failed'),
       unknownCount: count('unknown'),
     };
@@ -110,6 +111,7 @@ export function EmailProvider({ children }) {
   }
   async function sendEmail(email) {
     const result = await queueBulkEmails([email]);
+    if (result.skippedCount) throw new Error('Sending paused. Message skipped.');
     if (result.failedCount) throw new Error('Email rejected. Check the contact and sending limits.');
     if (result.unknownCount) {
       throw new Error('Delivery unconfirmed. Check email history and the provider before resending.');

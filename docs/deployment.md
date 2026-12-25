@@ -37,7 +37,9 @@ Verify a sending domain in Resend. Configure the following server secrets throug
 | EMAIL_FROM | Verified sender such as `Tether <sales@example.org>` |
 | EMAIL_ORG_IDS | Comma-separated workspace UUIDs approved to send |
 
-The function uses Supabase-provided project and service credentials. Keep JWT checks enabled. The database checks current membership, the contact email, and hourly limits of 100 reservations per sender and 250 per workspace. The function accepts up to 50 messages per call. Use small batches and monitor provider throttling.
+The function uses Supabase-provided project and service credentials. Keep JWT checks enabled. The database checks current membership, the contact email, and hourly limits of 100 reservations per sender and 250 per workspace. The function accepts up to 50 messages per call. Bulk campaigns use the first matching lead per trimmed, case-insensitive address. On provider throttling, authorization errors or uncertain sends, processing pauses. Skipped recipients had no send attempt in that run. Review the results and reconcile unconfirmed messages before retrying. Use small batches and monitor provider throttling.
+
+Without credentials, leave the server allowlist empty and keep the frontend in log mode. Log mode stores message content in workspace history without contacting Resend. Supabase Auth handles signup and recovery separately.
 
 Only switch `VITE_EMAIL_DELIVERY` to `live` after configuration. Rebuild and send a single message to a controlled inbox. Compare its history entry and [provider status](https://resend.com/docs/api-reference/emails/retrieve-email). A provider acceptance is not confirmation of delivery. The UI checks delivery on demand. A timeout can leave an unknown result. Inspect history and provider records before retrying, especially after reloading, which resets browser retry IDs. To stop sending, clear the server allowlist and redeploy the frontend in log mode.
 

@@ -2,11 +2,16 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, CheckCircle, AlertCircle } from 'lucide-react';
 import { useEmail } from '../context/EmailContext';
+import { uniqueRecipients } from '../lib/delivery';
 import { useLeads } from '../context/LeadsContext';
 
-export default function BulkEmailSender({ isOpen, onClose, onSent }) {
+export default function BulkEmailSender({ isOpen, selectedLeadIds, onClose, onSent }) {
   const { templates, live, queueBulkEmails, getTemplate } = useEmail();
-  const { leads } = useLeads();
+  const { leads: workspaceLeads } = useLeads();
+  const leads = useMemo(() => {
+    const selected = new Set(selectedLeadIds);
+    return (workspaceLeads || []).filter(lead => selected.has(lead.id) && !lead.archived);
+  }, [workspaceLeads, selectedLeadIds]);
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
@@ -21,18 +26,23 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
   const [sentCount, setSentCount] = useState(0);
   const [bulkSummary, setBulkSummary] = useState({ deliveryMode: 'log', failedCount: 0 });
 
-  const filteredLeads = useMemo(() => {
-    if (!leads) return [];
-    return leads
-      .filter(lead => !lead.archived)
-      .filter(lead => {
+  const matches = useMemo(() => {
+    return leads.filter(lead => {
         if (filters.status !== 'all' && lead.status !== filters.status) return false;
         if (filters.source !== 'all' && lead.source !== filters.source) return false;
         const score = lead.leadScore ?? lead.score ?? 0;
         if (score < filters.minScore) return false;
-        return !lead.archived && !!lead.email;
+        return !!lead.email?.trim();
       });
   }, [leads, filters]);
+
+  const filteredLeads = useMemo(() => uniqueRecipients(matches), [matches]);
+  const incomplete = Boolean(bulkSummary.failedCount || bulkSummary.unknownCount || bulkSummary.skippedCount);
+  const close = () => {
+    if (isLoading) return;
+    setSuccess(false);
+    onClose();
+  };
 
   const replaceVariables = (text, lead) => {
     if (!text) return '';
@@ -65,6 +75,7 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
       return;
     }
 
+    if (live && !window.confirm(`Send “${subject}” to ${filteredLeads.length} unique addresses now?`)) return;
     setError('');
     setIsLoading(true);
     try {
@@ -82,18 +93,13 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
       setSentCount(result?.deliveryMode === 'edge' ? result.sentCount : emailsToQueue.length);
       setBulkSummary({
         deliveryMode: result?.deliveryMode || 'log',
+        skippedCount: result.skippedCount,
         unknownCount: result.unknownCount,
         failedCount: result?.failedCount || 0,
       });
       setSuccess(true);
 
-      if (onSent) onSent(emailsToQueue);
-
-      if (result.unknownCount || result.failedCount) return;
-      setTimeout(() => {
-        setSuccess(false);
-        onClose();
-      }, 1600);
+      if (!result.unknownCount && !result.failedCount && !result.skippedCount) onSent?.(emailsToQueue);
     } catch (err) {
       setError(err.message || 'Failed to send emails');
     } finally {
@@ -113,7 +119,7 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={()=>{setSuccess(false);onClose();}}
+          onClick={close}
           className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
         >
           <motion.div
@@ -125,7 +131,7 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
           >
             <div className="border-b border-slate-100 dark:border-white/10 px-6 py-4 flex items-center justify-between">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">Bulk Email Campaign</h2>
-              <button onClick={()=>{setSuccess(false);onClose();}} className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-xl text-slate-400">
+              <button onClick={close} disabled={isLoading} aria-label="Close campaign" className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-xl text-slate-400">
                 <X size={18} />
               </button>
             </div>
@@ -133,15 +139,20 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
             <div className="flex-1 overflow-y-auto p-6">
               {success ? (
                 <div className="text-center py-12">
-                  <CheckCircle size={44} className="mx-auto text-emerald-500 mb-3" />
+                  {incomplete ? <AlertCircle size={44} className="mx-auto text-amber-500 mb-3" /> :
+                    <CheckCircle size={44} className="mx-auto text-emerald-500 mb-3" />}
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
                     {bulkSummary.deliveryMode === 'edge' ? 'Campaign results' : 'Emails logged'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {bulkSummary.deliveryMode === 'edge'
-                      ? `${sentCount} accepted · ${bulkSummary.failedCount} failed · ${bulkSummary.unknownCount} unconfirmed`
+                      ? `${sentCount} accepted · ${bulkSummary.failedCount} failed · ${bulkSummary.unknownCount} unconfirmed · ${bulkSummary.skippedCount} skipped`
                       : `${sentCount} email(s) logged. No messages were sent.`}
                   </p>
+                  {incomplete && <p role="alert" className="mx-auto mt-4 max-w-sm text-sm text-amber-700 dark:text-amber-300">
+                    Check email history and Resend before retrying. Retrying the entire campaign could send duplicates.
+                  </p>}
+                  <button onClick={close} className="mt-5 rounded-xl bg-primary-600 px-5 py-2 text-sm text-white">Done</button>
                 </div>
               ) : (
                 <div className="space-y-5">
@@ -153,7 +164,7 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
                   )}
 
                   <div className="bg-slate-50/80 dark:bg-white/[0.03] border border-slate-200/70 dark:border-white/[0.07] p-4 rounded-xl">
-                    <h3 className="text-xs font-semibold text-slate-900 dark:text-white mb-3">Audience Filters</h3>
+                    <h3 className="text-xs font-semibold text-slate-900 dark:text-white mb-3">Filter selected leads</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Status</label>
@@ -194,8 +205,14 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
                       </div>
                     </div>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">
-                      <strong className="text-slate-900 dark:text-white">{filteredLeads.length}</strong> reachable leads match (of {leads?.length || 0} total)
+                      <strong className="text-slate-900 dark:text-white">{filteredLeads.length}</strong> unique addresses match · {matches.length - filteredLeads.length} duplicates excluded
                     </p>
+                    <details className="mt-2 text-xs">
+                      <summary className="cursor-pointer">Review recipients</summary>
+                      <ul className="mt-2 max-h-32 overflow-auto">
+                        {filteredLeads.map(lead => <li key={lead.id}>{lead.name} · {lead.email}</li>)}
+                      </ul>
+                    </details>
                   </div>
 
                   <div>
@@ -257,7 +274,8 @@ export default function BulkEmailSender({ isOpen, onClose, onSent }) {
                 </p>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={()=>{setSuccess(false);onClose();}}
+                    onClick={close}
+                    disabled={isLoading}
                     className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 rounded-xl"
                   >
                     Cancel

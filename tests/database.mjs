@@ -22,6 +22,7 @@ try {
   const [baseline, ...upgrades] = readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort();
   const migrate = (file) => db.exec(readFileSync('supabase/migrations/' + file, 'utf8'));
   await migrate(baseline);
+  await db.exec('grant truncate, references, trigger on public.email_logs to authenticated');
   await db.exec('begin');
   const legacy = randomUUID();
   for (const [id, username] of [[owner, 'Owner'], [member, 'Sam'], [other, 'Sam']]) {
@@ -126,6 +127,11 @@ try {
   await assert.rejects(query('update tasks set assigned_to=$1', [outsider]), /foreign key/);
   await query("update lead_snapshots set email='test@example.test'");
   const requestId = randomUUID();
+  assert.equal((await query("select has_table_privilege('email_logs','truncate, references, trigger') as extra"))[0].extra, false);
+  const log = "insert into email_logs(id,org_id,user_id,lead_id,recipient_email,subject,body,status,bounced) values ($1,$2,auth.uid(),1,'test@example.test','Intro','Hello','logged',$3)";
+  await assert.rejects(query(log, [-1, org, false]), /row-level security/);
+  await assert.rejects(query(log, [1, org, true]), /row-level security/);
+  await query(log, [1, org, false]);
   const reserve = "select reserve_mail($1,$2,$3,1,'test@example.test','Intro','Hello') as result";
   await assert.rejects(query(reserve, [org, member, requestId]), /permission denied/);
   await db.exec('reset role; set role service_role');

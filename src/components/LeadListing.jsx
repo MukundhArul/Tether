@@ -1412,7 +1412,9 @@ function LeadListing() {
         )}
       </AnimatePresence>
 
-      <BulkEmailSender isOpen={showBulkEmailSender} onClose={() => setShowBulkEmailSender(false)} />
+      {showBulkEmailSender && (
+        <BulkEmailSender isOpen selectedLeadIds={selectedLeadIds} onClose={() => setShowBulkEmailSender(false)} />
+      )}
       <AddLeadModal
         show={showAddLead}
         onClose={() => setShowAddLead(false)}
