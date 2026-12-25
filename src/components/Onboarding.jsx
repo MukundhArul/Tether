@@ -90,7 +90,7 @@ export default function Onboarding() {
   return (
     <AuthShell
       title="Select a workspace"
-      subtitle="Switch between your teams, create a new workspace, or redeem an invite token."
+      subtitle="Choose a team, start a workspace or join with an invite code."
       topRight={topControls}
     >
       <div className="flex border-b border-slate-100 dark:border-white/[0.06] mb-5 -mx-2">

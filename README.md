@@ -8,6 +8,8 @@
   React 18 · Vite 8 · Supabase · Tailwind CSS · Playwright
 </div>
 
+Use **Ctrl K** or **⌘ K** to search the workspace. Move through results with the arrow keys and press Enter to open a record. Collapse the sidebar for more room on the pipeline. The task board has filters for today and overdue work.
+
 ![Overview with fictional data](docs/screenshots/dashboard.png)
 
 ## Run Tether

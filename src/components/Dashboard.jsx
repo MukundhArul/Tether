@@ -14,7 +14,7 @@ import { useLeads } from '../context/LeadsContext';
 import { useTasks } from '../context/TasksContext';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import ClockWidget from './ClockWidget';
+import { CalendarDays } from 'lucide-react';
 import AddLeadModal from './AddLeadModal';
 import { sanitizeCsvCell } from '../lib/securityUtils';
 import { getDaysSinceLastActivity } from '../lib/activityUtils';
@@ -258,12 +258,12 @@ function Dashboard() {
             title: task.title,
             meta: overdue ? 'Overdue task' : 'High priority task',
             urgent: Boolean(overdue),
-            path: '/tasks',
+            path: '/tasks?task=' + task.id,
           });
         }
       });
 
-    return items.sort((a, b) => Number(b.urgent) - Number(a.urgent)).slice(0, 5);
+    return items.sort((a, b) => Number(b.urgent) - Number(a.urgent));
   }, [activeLeads, tasks, todayStartMs]);
 
   const sourceData = Object.entries(
@@ -317,13 +317,17 @@ function Dashboard() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
-            <ClockWidget compact />
+            <div className="dashboard-date"><CalendarDays size={14}/>{new Date().toLocaleDateString(undefined, {weekday:'long',month:'long',day:'numeric'})}</div>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-[-0.02em]">
             {getGreeting()}, {displayName}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            {activePipelineLeads} open deals · {priorityQueue.length === 1 ? '1 item needs attention' : priorityQueue.length+' items need attention'}
+            {activePipelineLeads} open {activePipelineLeads === 1 ? 'deal' : 'deals'} · {priorityQueue.length ? (
+              <button type="button" className="text-primary-600 dark:text-primary-300 hover:underline font-medium" onClick={() => document.getElementById('priorities')?.focus()}>
+                {priorityQueue.length === 1 ? '1 item needs attention' : priorityQueue.length+' items need attention'}
+              </button>
+            ) : 'All caught up'}
           </p>
         </div>
 
@@ -346,7 +350,7 @@ function Dashboard() {
       </div>
 
       {/* Connected 4-Cell Telemetry Strip */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="metrics grid grid-cols-2 xl:grid-cols-4 gap-3">
         <TelemetryCell
           label="Active Leads"
           value={totalLeads.toLocaleString()}
@@ -378,6 +382,7 @@ function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* 8-col Chart Panel with View & Timeframe Switchers */}
         <div className="lg:col-span-8 tether-panel p-5 flex flex-col">
+          <h3 className="text-sm font-semibold mb-4">Sales performance</h3>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100 dark:border-white/[0.06]">
             <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-white/[0.05] w-fit">
               {[
@@ -416,8 +421,8 @@ function Dashboard() {
             </div>
           </div>
 
-          <div className="flex-1 min-h-[250px]">
-            <ResponsiveContainer width="100%" height={255}>
+          <div className="flex-1 min-h-[220px]">
+            <ResponsiveContainer width="100%" height={235}>
               {chartView === 'winloss' ? (
                 <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
                   <defs>
@@ -430,25 +435,25 @@ function Dashboard() {
                       <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.14)" />
-                  <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.25)" />
+                  <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
+                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
                   <Tooltip content={<CustomTooltip />} />
                   <Area type="monotone" dataKey="won" name="Won" stroke="#10b981" strokeWidth={2} fill="url(#dashWon)" />
                   <Area type="monotone" dataKey="lost" name="Lost" stroke="#f43f5e" strokeWidth={2} fill="url(#dashLost)" />
                 </AreaChart>
               ) : (
                 <BarChart data={chartData} barCategoryGap="28%" margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.14)" />
-                  <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.25)" />
+                  <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
+                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(148,163,184,0.08)' }} />
                   <Bar
                     dataKey={chartView === 'revenue' ? 'revenue' : 'leads'}
                     name={chartView === 'revenue' ? `Revenue (${symbol}K)` : 'Leads'}
                     fill={chartView === 'revenue' ? '#10b981' : 'hsl(var(--primary-500))'}
-                    radius={[5, 5, 0, 0]}
-                    maxBarSize={34}
+                    radius={[8, 8, 0, 0]}
+                    maxBarSize={44}
                   />
                 </BarChart>
               )}
@@ -460,8 +465,8 @@ function Dashboard() {
         <div className="lg:col-span-4 tether-panel p-5 flex flex-col">
           <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 dark:border-white/[0.06]">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Stage Funnel</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">Share of active pipeline</p>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Pipeline by stage</h3>
+              <p className="text-[11px] text-slate-400 mt-0.5">Share of all active leads</p>
             </div>
             <button
               onClick={() => navigate('/pipeline')}
@@ -507,10 +512,10 @@ function Dashboard() {
       {/* Bottom Operational Row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Priority Queue */}
-        <div className="lg:col-span-4 tether-panel p-5 flex flex-col">
+        <div id="priorities" tabIndex={-1} className="lg:col-span-4 tether-panel p-5 flex flex-col">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-white/[0.06]">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Priority Queue</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Needs attention</h3>
               <p className="text-[11px] text-slate-400 mt-0.5">Stale deals &amp; urgent tasks</p>
             </div>
             <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-slate-100 dark:bg-white/[0.07] text-slate-700 dark:text-slate-200">
@@ -554,10 +559,10 @@ function Dashboard() {
           </div>
         </div>
 
-        {/* Source Attribution */}
+        {/* Lead sources */}
         <div className="lg:col-span-4 tether-panel p-5 flex flex-col">
           <div className="pb-3 mb-4 border-b border-slate-100 dark:border-white/[0.06]">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Source Attribution</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Lead sources</h3>
             <p className="text-[11px] text-slate-400 mt-0.5">Channel breakdown</p>
           </div>
 
@@ -613,7 +618,7 @@ function Dashboard() {
         <div className="lg:col-span-4 tether-panel p-5 flex flex-col">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-white/[0.06]">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Activity Stream</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent activity</h3>
               <p className="text-[11px] text-slate-400 mt-0.5">Latest timeline updates</p>
             </div>
             <button
@@ -657,7 +662,7 @@ function Dashboard() {
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <Target size={15} className="text-primary-500" />
-                Weighted Revenue Forecast
+                Revenue forecast
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 Won this month + probability-weighted open pipeline vs target
@@ -758,7 +763,7 @@ function Dashboard() {
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <XCircle size={15} className="text-rose-500" />
-                Lost Deal Reasons
+                Lost deals
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">Why closed-lost opportunities slipped</p>
             </div>
@@ -812,7 +817,7 @@ function TelemetryCell({ label, value, meta, highlight, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="tether-card p-3 sm:p-5 min-w-0 text-left hover:shadow-md hover:-translate-y-0.5 transition-all group"
+      className="metric tether-card p-3 sm:p-5 min-w-0 text-left hover:shadow-md hover:-translate-y-0.5 transition-all group"
     >
       <div className="flex items-center justify-between mb-2">
         <span className="flex gap-2 items-center text-xs font-medium text-slate-600 dark:text-slate-300"><span className="hidden sm:grid place-items-center w-7 h-7 rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-300"><Icon size={15}/></span>{label}</span>
@@ -825,7 +830,7 @@ function TelemetryCell({ label, value, meta, highlight, onClick }) {
       >
         {value}
       </p>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 font-mono">{meta}</p>
+      <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">{meta}</p>
     </button>
   );
 }

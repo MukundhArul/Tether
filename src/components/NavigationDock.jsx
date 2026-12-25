@@ -2,7 +2,7 @@ import React from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   CheckSquare,
-  Command,
+  PanelLeftClose, PanelLeftOpen,
   GitBranch,
   History,
   LayoutDashboard,
@@ -14,7 +14,7 @@ import { useTasks } from '../context/TasksContext';
 import { useAuth } from '../context/AuthContext';
 import { useEmail } from '../context/EmailContext';
 
-export default function NavigationDock() {
+export default function NavigationDock({ collapsed, onToggle }) {
   const { tasks } = useTasks();
   const { user } = useAuth();
   const { live } = useEmail();
@@ -30,28 +30,29 @@ export default function NavigationDock() {
   ];
   return (
     <nav aria-label='Primary Navigation' className='workspace-nav'>
-      <div className='nav-caption'>Workspace</div>
-      {items.map(([path, Icon, label, badge]) => (
-        <NavLink
-          key={path}
-          to={path}
-          end={path === '/'}
-          className={({ isActive }) =>
-            'workspace-link' + (isActive ? ' current' : '') + (label === 'History' ? ' history' : '')}
-        >
-          <Icon size={18} strokeWidth={1.8} />
-          <span>{label}</span>
-          {badge > 0 && <span className='nav-count'>{badge}</span>}
-        </NavLink>
+      <div className="rail-head">
+        <NavLink to="/" aria-label="Tether home" className="wordmark"><img src="/logo.svg" width="34" alt=""/><span>Tether</span></NavLink>
+        <button onClick={onToggle} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed}>
+          {collapsed ? <PanelLeftOpen size={18}/> : <PanelLeftClose size={18}/>}
+        </button>
+      </div>
+      {items.map(([path, Icon, label, badge], index) => (
+        <React.Fragment key={path}>
+          {index === 0 && <div className="nav-caption">Workspace</div>}
+          {index === 4 && <div className="nav-caption">Outreach</div>}
+          {index === 6 && <div className="nav-divider"/>}
+          <NavLink to={path} end={path === '/'} aria-label={label} title={label}
+            className={({ isActive }) =>
+              'workspace-link' + (isActive ? ' current' : '') + (label === 'History' ? ' history' : '')}>
+            <Icon size={19} strokeWidth={1.75} />
+            <span>{label}</span>
+            {badge > 0 && <span className="nav-count">{badge}</span>}
+          </NavLink>
+        </React.Fragment>
       ))}
-      <div className='mt-auto hidden lg:block text-xs text-slate-500 dark:text-slate-400 px-3 pb-3'>
-        <p className='flex gap-2 items-center mb-3'>
-          <Command size={14} /> Ctrl / ⌘ K to search
-        </p>
-        <p className='flex items-center gap-2'>
-          <span className={'h-2 w-2 rounded-full ' + (live ? 'bg-emerald-500' : 'bg-amber-500')} />
-          {live ? 'Live email' : 'Log-only email'}
-        </p>
+      <div className="rail-foot" title={live ? 'Live email' : 'Emails are logged without sending'}>
+        <span className={'h-2 w-2 rounded-full ' + (live ? 'bg-emerald-400' : 'bg-amber-300')} />
+        <span>{live ? 'Live email' : 'Log-only email'}</span>
       </div>
     </nav>
   );

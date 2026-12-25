@@ -50,7 +50,7 @@ export default function SignInPage() {
     >
       {!isSupabaseConfigured && <p role="alert" className="mb-4 text-sm text-amber-700">Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local, then restart Tether.</p>}
       {error && (
-        <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-lg p-3 text-xs mb-4">
+        <div role="alert" className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-lg p-3 text-xs mb-4">
           {error}
         </div>
       )}
@@ -63,8 +63,8 @@ export default function SignInPage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Email address</label>
-          <input
+          <label htmlFor="email" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Email address</label>
+          <input id="email" autoComplete="email"
             type="email"
             required
             value={email}
@@ -77,7 +77,7 @@ export default function SignInPage() {
         {!forgotMode && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Password</label>
+              <label htmlFor="current-password" className="block text-xs font-semibold text-slate-600 dark:text-slate-300">Password</label>
               <button
                 type="button"
                 onClick={() => {
@@ -91,7 +91,7 @@ export default function SignInPage() {
               </button>
             </div>
             <div className="relative">
-              <input
+              <input id="current-password" autoComplete="current-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 value={password}
@@ -101,6 +101,7 @@ export default function SignInPage() {
               />
               <button
                 type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword(p => !p)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >

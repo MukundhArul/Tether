@@ -7,6 +7,7 @@ import { useEmail } from '../context/EmailContext';
 export default function EmailHistory({ leadId }) {
   const navigate = useNavigate();
   const { live, checkDelivery, getLeadEmailHistory, getEmailStats, emailLogs } = useEmail();
+  const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
   const leadEmailLogs = leadId ? getLeadEmailHistory(leadId) : emailLogs;
@@ -14,7 +15,8 @@ export default function EmailHistory({ leadId }) {
 
   const filteredLogs = leadId
     ? leadEmailLogs
-    : emailLogs.filter(log => filterStatus === 'all' || log.status === filterStatus);
+    : emailLogs.filter(log => (filterStatus === 'all' || log.status === filterStatus)
+      && (!search.trim() || [log.subject, log.to, log.leadName].some(value => value?.toLowerCase().includes(search.trim().toLowerCase()))));
 
   const getStatusIcon = (log) => {
     if (log.bounced || log.status === 'failed') return <AlertCircle size={16} className="text-rose-500" />;
@@ -48,7 +50,7 @@ export default function EmailHistory({ leadId }) {
         <>
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Email Activity</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Email activity</h1>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                 Review outreach and provider responses
               </p>
@@ -91,6 +93,10 @@ export default function EmailHistory({ leadId }) {
             </div>
           </div>
 
+          <div className="board-tools">
+            <input type="search" className="tether-input" aria-label="Search email history" placeholder="Search subject or recipient…" value={search} onChange={e => setSearch(e.target.value)} />
+            <span aria-live="polite">{filteredLogs.length} of {emailLogs.length} messages</span>
+          </div>
           <div className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-white/10">
             {['all', 'accepted', 'logged', 'failed', 'unknown'].map(status => (
               <button
@@ -150,10 +156,10 @@ export default function EmailHistory({ leadId }) {
           <div className="tether-card text-center py-14 px-6">
             <Mail size={28} className="mx-auto text-slate-400 mb-3" />
             <p className="text-sm font-semibold text-slate-900 dark:text-white">
-              {leadId ? 'No emails sent to this lead yet' : 'No email activity logged'}
+              {search || filterStatus !== 'all' ? 'No matching emails' : leadId ? 'No emails sent to this lead yet' : 'No email activity logged'}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Emails composed from Lead Details or Bulk Campaigns will appear here.
+              {search || filterStatus !== 'all' ? <button onClick={()=>{setSearch('');setFilterStatus('all');}} className="text-primary-600">Clear filters</button> : 'Messages from lead records and bulk campaigns will appear here.'}
             </p>
           </div>
         )}

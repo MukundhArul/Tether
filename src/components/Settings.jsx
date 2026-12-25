@@ -200,7 +200,7 @@ function SettingsPage() {
   const canManageWorkspace = ['owner', 'admin'].includes(orgRole);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
+    <div className="settings-page space-y-5">
       {/* Header */}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
@@ -237,6 +237,7 @@ function SettingsPage() {
             return (
               <button
                 key={tab.id}
+                aria-pressed={active}
                 onClick={() => setActiveTab(tab.id)}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors text-left ${
                   active

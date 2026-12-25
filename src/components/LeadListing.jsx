@@ -404,15 +404,16 @@ function LeadListing() {
       {/* Page Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-[-0.02em]">Leads Directory</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-[-0.02em]">Lead directory</h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Click any row for Quick Peek, or jump to full record
+            {filteredLeads.length} of {visibleLeads.length} {viewMode} leads · Select a lead to preview
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {viewMode === 'active' && (
             <>
               <button
+                aria-label="Download CSV template"
                 onClick={downloadTemplate}
                 className="px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#080808] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-medium transition-colors flex items-center gap-1.5"
               >
@@ -420,6 +421,7 @@ function LeadListing() {
                 <span className="hidden sm:inline">Template</span>
               </button>
               <button
+                aria-label="Import CSV"
                 onClick={() => fileInputRef.current?.click()}
                 className="px-3 py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#080808] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 text-xs font-medium transition-colors flex items-center gap-1.5"
               >
@@ -897,7 +899,7 @@ function LeadListing() {
               >
                 <div className="flex items-start justify-between gap-2 mb-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
+                    <div className="contact-avatar w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
                       {lead.name?.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
@@ -927,7 +929,7 @@ function LeadListing() {
           {/* Desktop Table */}
           <div className="hidden md:block tether-panel overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className={compactMode ? "compact-table w-full" : "w-full"}>
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-white/[0.06] bg-slate-50/70 dark:bg-white/[0.02]">
                     <th className="px-4 py-2.5 text-left w-10">
@@ -961,6 +963,8 @@ function LeadListing() {
 
                     return (
                       <tr
+                        tabIndex={0}
+                        onKeyDown={e => { if (e.target === e.currentTarget && e.key === 'Enter') setPeekLeadId(lead.id); }}
                         key={lead.id}
                         onClick={() => setPeekLeadId(lead.id)}
                         className={`cursor-pointer transition-colors group ${
@@ -971,6 +975,7 @@ function LeadListing() {
                       >
                         <td className={cellPad} onClick={(e) => e.stopPropagation()}>
                           <button
+                            aria-label={`Select ${lead.name}`}
                             onClick={() => toggleLeadSelection(lead.id)}
                             className="p-1 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-md transition-colors"
                           >
@@ -983,7 +988,7 @@ function LeadListing() {
                         </td>
                         <td className={cellPad}>
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
+                            <div className="contact-avatar w-8 h-8 rounded-lg bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
                               {lead.name?.charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">

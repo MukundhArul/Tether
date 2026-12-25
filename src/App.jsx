@@ -96,6 +96,28 @@ function CommandPalette({ isOpen, onClose }) {
     }
   }, [isOpen]);
 
+  const searchResults = useRef(null);
+  function handleSearchKeys(event) {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    const results = [...searchResults.current.querySelectorAll('button')];
+    if (!results.length || event.nativeEvent.isComposing) return;
+    const index = results.indexOf(event.target);
+    if (event.key === 'Enter' && event.target === inputRef.current) {
+      event.preventDefault();
+      results[0].click();
+    }
+    if (['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.stopPropagation();
+      event.preventDefault();
+      const next = index + (event.key === 'ArrowUp' ? -1 : 1);
+      (results[next] || (next < -1 ? results.at(-1) : inputRef.current)).focus();
+    }
+  }
+
   const q = query.trim().toLowerCase();
 
   const matchingLeads = useMemo(() => {
@@ -125,6 +147,7 @@ function CommandPalette({ isOpen, onClose }) {
     { label: 'Sales Pipeline', path: '/pipeline', icon: GitBranch },
     { label: 'Team Tasks', path: '/tasks', icon: CheckSquare },
     { label: 'Email Templates', path: '/email/templates', icon: Mail },
+    { label: 'Email History', path: '/email/history', icon: Mail },
     { label: 'Workspace Settings', path: '/settings', icon: SettingsIcon },
   ].filter((item) => !q || item.label.toLowerCase().includes(q));
 
@@ -149,6 +172,9 @@ function CommandPalette({ isOpen, onClose }) {
             exit={{ opacity: 0, scale: 0.96, y: -8 }}
             transition={{ duration: 0.15 }}
             onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-label="Workspace search"
+            onKeyDown={handleSearchKeys}
             className="w-full max-w-xl bg-white dark:bg-[#0a0a0a] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl overflow-hidden"
           >
             <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100 dark:border-white/10">
@@ -158,21 +184,19 @@ function CommandPalette({ isOpen, onClose }) {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') onClose();
-                }}
+                aria-label="Search workspace"
                 placeholder="Search leads, companies, tasks, or jump to a page..."
                 className="flex-1 bg-transparent text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
               />
               <button
-                onClick={onClose}
+                onClick={onClose} aria-label="Close search"
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="max-h-[60vh] overflow-y-auto p-2 space-y-3">
+            <div ref={searchResults} className="search-results max-h-[60vh] overflow-y-auto p-2 space-y-3">
               {matchingLeads.length > 0 && (
                 <div>
                   <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -216,7 +240,7 @@ function CommandPalette({ isOpen, onClose }) {
                     {matchingTasks.map((task) => (
                       <button
                         key={task.id}
-                        onClick={() => go('/tasks')}
+                        onClick={() => go('/tasks?task=' + task.id)}
                         className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-100/80 dark:hover:bg-white/5 text-left transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -369,17 +393,17 @@ function MinimalHeader() {
     <>
       <header
         ref={headerRef}
-        className="sticky top-0 z-40 bg-[#f6f8fb]/90 dark:bg-black/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08]"
+        className="app-bar sticky top-0 z-40 bg-[#f6f8fb]/90 dark:bg-black/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08]"
       >
         <div className="mx-auto px-4 sm:px-6 lg:px-6">
-          <div className="flex items-center justify-between h-14 gap-3">
+          <div className="flex items-center justify-between h-16 gap-2">
             {/* Brand + Org Switcher + Route Breadcrumb */}
             <div className="flex items-center gap-2 min-w-0">
               <button
                 onClick={() => navigate('/')}
-                className="flex items-center gap-2 group focus:outline-none"
+                className="lg:hidden flex items-center gap-2 group focus:outline-none"
               >
-                <div className="w-7 h-7 rounded-lg bg-white dark:bg-white/10 border border-slate-200/80 dark:border-white/10 p-1 shadow-xs group-hover:scale-105 transition-transform">
+                <div className="w-8 h-8">
                   <img src="/logo.svg" alt="Tether" className="w-full h-full object-contain" />
                 </div>
                 <span className="font-bold text-slate-900 dark:text-white tracking-tight text-sm hidden sm:inline">
@@ -389,7 +413,7 @@ function MinimalHeader() {
 
               {currentOrg && (
                 <>
-                  <span className="text-slate-300 dark:text-white/20 text-xs">/</span>
+
                   <div className="relative">
                     <button
                       onClick={() => {
@@ -397,9 +421,9 @@ function MinimalHeader() {
                         setNotifOpen(false);
                         setUserMenuOpen(false);
                       }}
-                      className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-white/[0.07] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors max-w-[115px] sm:max-w-[170px]"
+                      className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-white/[0.07] text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors max-w-[calc(100vw-226px)] sm:max-w-[170px]"
                     >
-                      <Building2 size={12} className="text-primary-500 flex-shrink-0" />
+                      <Building2 size={14} className="hidden sm:block text-primary-500 flex-shrink-0" />
                       <span className="truncate">{currentOrg.name}</span>
                       <ChevronDown size={12} className="text-slate-400 flex-shrink-0" />
                     </button>
@@ -466,13 +490,14 @@ function MinimalHeader() {
             </div>
 
             {/* Right Controls: Search, Theme, Alerts, Profile */}
-            <div className="flex items-center gap-2">
+            <div className="header-tools flex items-center gap-2">
               <button
+                aria-label="Search leads and tasks"
                 onClick={() => setCmdOpen(true)}
-                className="flex items-center gap-2 h-8 px-3 rounded-lg bg-white/80 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-xs text-slate-400 transition-all sm:w-52"
+                className="global-search flex items-center gap-2 h-8 px-3 rounded-lg bg-white/80 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-xs text-slate-400 transition-all sm:w-52"
               >
                 <Search size={13} className="flex-shrink-0" />
-                <span className="hidden sm:inline truncate">Search leads &amp; tasks...</span>
+                <span className="hidden sm:inline truncate">Search workspace</span><kbd className="hidden sm:inline ml-auto">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
               </button>
 
               {/* Theme Toggle */}
@@ -705,17 +730,24 @@ function SyncErrorBanner() {
 }
 
 function AppLayout() {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('tether-rail') === 'compact'; } catch { return false; }
+  });
+  function toggleRail() {
+    setCollapsed(!collapsed);
+    try { localStorage.setItem('tether-rail', collapsed ? 'full' : 'compact'); } catch { /* optional preference */ }
+  }
   const {user,currentOrg} = useAuth();
   return (
     <EmailProvider key={user.id + currentOrg.id}>
     <NotificationProvider>
       <LeadsProvider>
         <TasksProvider>
-          <div className="relative min-h-screen bg-[#f6f8fb] dark:bg-black text-slate-900 dark:text-slate-100 transition-colors duration-300 font-sans flex flex-col">
+          <div data-compact={collapsed} className="workspace relative min-h-screen bg-[#f6f8fb] dark:bg-black text-slate-900 dark:text-slate-100 transition-colors duration-300 font-sans flex flex-col">
             <MinimalHeader />
             <SyncErrorBanner />
 
-            <main className="relative z-10 flex-1 lg:ml-48 px-4 sm:px-6 lg:px-8 py-6 pb-28 lg:pb-10">
+            <main className="relative z-10 flex-1 px-4 sm:px-6 lg:px-8 py-6 pb-28 lg:pb-10">
               <div className="max-w-[1500px] mx-auto">
 
               <PageTransition>
@@ -726,7 +758,7 @@ function AppLayout() {
               </div>
             </main>
 
-            <NavigationDock />
+            <NavigationDock collapsed={collapsed} onToggle={toggleRail} />
           </div>
         </TasksProvider>
       </LeadsProvider>

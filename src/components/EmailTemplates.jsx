@@ -7,6 +7,9 @@ import { useEmail } from '../context/EmailContext';
 export default function EmailTemplates() {
   const navigate = useNavigate();
   const { templates, addTemplate, updateTemplate, deleteTemplate } = useEmail();
+  const [search, setSearch] = useState('');
+  const matches = templates.filter(template => [template.name, template.category, template.subject, template.body]
+    .some(value => value?.toLowerCase().includes(search.trim().toLowerCase())));
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState({
@@ -59,7 +62,7 @@ export default function EmailTemplates() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Email Studio</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Email studio</h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Create reusable templates and track outreach activity
           </p>
@@ -84,7 +87,7 @@ export default function EmailTemplates() {
           </div>
 
           <button
-            onClick={() => { resetForm(); setIsCreating(true); }}
+            onClick={() => { resetForm(); setSearch(''); setIsCreating(true); }}
             className="flex items-center gap-1.5 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-xl text-xs font-semibold shadow-sm shadow-primary-500/20 transition-colors"
           >
             <Plus size={15} />
@@ -93,10 +96,15 @@ export default function EmailTemplates() {
         </div>
       </div>
 
-      {/* Templates Grid */}
+      {templates.length > 0 && <div className="board-tools">
+        <input type="search" className="tether-input" placeholder="Search templates…" aria-label="Search templates" value={search} onChange={e => setSearch(e.target.value)} />
+        <span aria-live="polite">{matches.length} of {templates.length} templates</span>
+        {search && <button onClick={() => setSearch('')}>Clear search</button>}
+      </div>}
       {templates.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {templates.map(template => (
+          {!matches.length && <p className="col-span-full tether-panel text-center p-8 text-sm">No matching templates. Try a different subject or category.</p>}
+          {matches.map(template => (
             <div
               key={template.id}
               className="tether-card p-5 flex flex-col justify-between hover:border-primary-300 dark:hover:border-primary-500/40 transition-all"

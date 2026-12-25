@@ -43,9 +43,9 @@ const PALETTES = {
     '--primary-200': '228 96% 89%',
     '--primary-300': '230 94% 82%',
     '--primary-400': '234 89% 74%',
-    '--primary-500': '239 84% 67%',
-    '--primary-600': '243 75% 59%',
-    '--primary-700': '245 58% 51%',
+    '--primary-500': '250 86% 65%',
+    '--primary-600': '251 75% 56%',
+    '--primary-700': '250 64% 49%',
     '--primary-800': '244 55% 41%',
     '--primary-900': '242 47% 34%',
     '--primary-foreground': '210 40% 98%',
@@ -109,7 +109,7 @@ function readJsonStorage(key, fallback) {
 
 export function ThemeProvider({ children }) {
   const { user } = useAuth();
-  const [color, setColor] = useState(() => readStorage('tether-color', readStorage('driveflow-color', 'blue')));
+  const [color, setColor] = useState(() => readStorage('tether-color', readStorage('driveflow-color', 'indigo')));
   const [font, setFont] = useState(() => normalizeFont(readStorage('tether-font', readStorage('driveflow-font', 'inter'))));
   const [themeMode, setThemeMode] = useState(() => readStorage('tether-theme-mode', 'light'));
   const [compactMode, setCompactMode] = useState(() => readStorage('tether-compact', 'false') === 'true');

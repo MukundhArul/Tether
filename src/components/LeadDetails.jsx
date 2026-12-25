@@ -379,11 +379,11 @@ function LeadDetails() {
         </div>
       </div>
 
-      {/* Attio-style Two-Pane Layout */}
+      {/* Contact and activity */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Sticky Dossier (4 cols) */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-16 space-y-4">
-          <div className="tether-panel p-5 space-y-5">
+        <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+          <div className="contact-panel tether-panel p-5 space-y-5">
             {/* Lead Header */}
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -391,7 +391,7 @@ function LeadDetails() {
                   {lead.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-base font-bold text-slate-900 dark:text-white truncate">{lead.name}</h1>
+                  <h1 className="text-base font-bold text-slate-900 dark:text-white">{lead.name}</h1>
                   <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                     {lead.companyName || 'No company'}
                   </p>

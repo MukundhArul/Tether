@@ -28,7 +28,11 @@ function Pipeline() {
   const {money,symbol,stageName} = workspaceDisplay(currentOrg);
   const userId = user?.id;
   const { leads, updateLeadStatus } = useLeads();
-  const activeLeads = leads.filter(lead => !lead.archived);
+  const [search, setSearch] = useState('');
+  const [mine, setMine] = useState(false);
+  const query = search.trim().toLowerCase();
+  const activeLeads = leads.filter(lead => !lead.archived && (!mine || lead.assigneeId === userId)
+    && (!query || [lead.name, lead.companyName, lead.serviceType, lead.email].some(value => value?.toLowerCase().includes(query))));
   const [draggedLead, setDraggedLead] = useState(null);
   const [toast, setToast] = useState(null);
   const [dragOverStatus, setDragOverStatus] = useState(null);
@@ -110,7 +114,7 @@ function Pipeline() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-[-0.02em]">Sales Pipeline</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-[-0.02em]">Sales pipeline</h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Drag a card or use its stage menu to move a deal.
           </p>
@@ -145,15 +149,21 @@ function Pipeline() {
         </div>
       </div>
 
+      <div className="board-tools">
+        <input type="search" className="tether-input" placeholder="Search deals…" aria-label="Search deals" value={search} onChange={e => setSearch(e.target.value)} />
+        <button type="button" aria-pressed={mine} onClick={() => setMine(!mine)}>Assigned to me</button>
+        <span aria-live="polite">{activeLeads.length} {activeLeads.length === 1 ? 'deal' : 'deals'}</span>
+        {(search || mine) && <button onClick={() => { setSearch(''); setMine(false); }}>Clear filters</button>}
+      </div>
       {/* Kanban Board */}
-      <div className="overflow-x-auto pb-3">
-        <div className="grid grid-cols-6 gap-3 min-w-[1100px]">
+      <div className="kanban overflow-x-auto pb-3">
+        <div className="deal-board grid grid-cols-6 gap-3">
           {STAGES.map((stage) => {
             const statusLeads = getLeadsByStatus(stage.id);
             const stageValue = statusLeads.reduce((sum, l) => sum + (Number(l.revenue) || 0), 0);
 
             return (
-              <div key={stage.id} className="flex flex-col min-h-[540px]">
+              <div key={stage.id} className="board-lane flex flex-col">
                 <div className="rounded-t-xl bg-white dark:bg-[#080808] border border-b-0 border-slate-200/85 dark:border-white/[0.1] overflow-hidden">
                   <div className={`h-1 w-full ${stage.bar}`} />
                   <div className="px-3.5 py-2.5">
@@ -194,6 +204,8 @@ function Pipeline() {
                     return (
                       <div
                         key={lead.id}
+                        tabIndex={0}
+                        onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) navigate('/leads/' + lead.id); }}
                         draggable={isLeadOwner(lead)}
                         onDragStart={(e) => handleDragStart(e, lead.id)}
                         onDragEnd={() => { setDraggedLead(null); setDragOverStatus(null); }}
@@ -244,7 +256,7 @@ function Pipeline() {
 
                         {/* Quick Actions + Stage Advance */}
                         <div
-                          className="flex items-center gap-1 mt-2 pt-2 border-t border-slate-100 dark:border-white/[0.06] opacity-80 group-hover:opacity-100 transition-opacity"
+                          className="deal-actions flex items-center gap-1 mt-2 pt-2 border-t border-slate-100 dark:border-white/[0.06] opacity-100 transition-opacity"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {lead.phone && (
@@ -253,7 +265,7 @@ function Pipeline() {
                               className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
                               title="Call"
                             >
-                              <Phone size={11} />
+                              <Phone size={13} />
                             </a>
                           )}
                           {lead.email && (
@@ -262,7 +274,7 @@ function Pipeline() {
                               className="p-1.5 rounded-md text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] transition-colors"
                               title="Email"
                             >
-                              <Mail size={11} />
+                              <Mail size={13} />
                             </a>
                           )}
                           {stage.id === 'Demo/Help Scheduled' && (
@@ -271,7 +283,7 @@ function Pipeline() {
                               className="p-1.5 rounded-md text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-500/15 transition-colors"
                               title="Download .ics invite"
                             >
-                              <Calendar size={11} />
+                              <Calendar size={13} />
                             </button>
                           )}
                           {isLeadOwner(lead) && (

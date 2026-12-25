@@ -55,7 +55,7 @@ async function fixture(page) {
         'Lost',
         'Contacted',
       ].map((status, i) => {
-        const created = new Date(Date.now() - (i + 1) * 86400000).toISOString();
+        const created = new Date(Date.now() - [1, 2, 2, 2, 4, 5, 8][i] * 86400000).toISOString();
         return {
           id: i + 1,
           org_id: org.id,
@@ -106,6 +106,11 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
     console.error(e.message);
   });
   const ownerEmail = 'alex' + Date.now() + '@example.com';
+  await page.goto('/sign-in');
+  await screenshot(page, 'signin');
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await button(page, 'Show password').click();
+  await expect(page.getByLabel('Password', {exact:true})).toHaveAttribute('type', 'text');
   await page.goto('/sign-up');
   await page.getByPlaceholder('johndoe').fill('Alex');
   await page.locator('input[type=email]').fill(ownerEmail);
@@ -124,6 +129,11 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
   await screenshot(page, 'leads');
   await go(page, 'Pipeline');
   await screenshot(page, 'pipeline');
+  await page.getByLabel('Search deals').fill('no match');
+  await expect(page.getByText('Jamie Rivers', { exact: true })).toHaveCount(0);
+  await button(page, 'Clear filters').click();
+  await page.getByTitle('Collapse sidebar').click();
+  await page.getByTitle('Expand sidebar').click();
   await page.getByText('Jamie Rivers', { exact: true }).first().click();
   await page.getByPlaceholder(/Log a call/).fill('Confirm proposal');
   await button(page, 'Save Note').click();
@@ -148,7 +158,10 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
     await button(page, 'Save Template').click();
     await expect(page.getByText('Post-demo check-in').first()).toBeVisible();
     await expect(page.getByText(/Invalid Date/)).toHaveCount(0);
+    await page.getByLabel('Search templates').fill('Post-demo');
+    await expect(page.getByText('Post-demo check-in').first()).toBeVisible();
     await go(page, 'History');
+    await page.getByLabel('Search email history').fill('Proposal');
     await expect(page.getByText('Logged', { exact: true }).last()).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Proposal' })).toBeVisible();
   }
@@ -157,6 +170,19 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
   await page.getByPlaceholder('e.g., Follow up with decision maker').fill('Review quote');
   await button(page, 'Create Task').click();
   await expect(page.getByText('Review quote').first()).toBeVisible();
+  await page.getByRole('button', {name:/^Overdue ·/}).click();
+  await expect(page.getByText('Review quote', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', {name:/^All tasks ·/}).click();
+  await expect(page.getByText('Review quote').first()).toBeVisible();
+  await go(page, 'Pipeline');
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('textbox', { name: 'Search workspace' });
+  await search.fill('Review quote');
+  await search.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Show all tasks')).toBeVisible();
+  await expect(page.getByText('Review quote').first()).toBeVisible();
+  await button(page, 'Show all tasks').click();
   await go(page, 'Pipeline');
   await page.getByLabel('Move Jamie Rivers to stage').selectOption('Bought');
   await button(page, 'Confirm Win').click();
@@ -236,6 +262,15 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
   await go(page, 'Leads');
   await expect(page.getByRole('navigation')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByTitle('Switch to dark mode').click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  for (const section of ['Pipeline', 'Tasks', 'Overview', 'Email', 'Settings']) {
+    await go(page, section);
+    await expect(page.locator('main h1').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), section).toBeLessThanOrEqual(390);
+    if (section === 'Pipeline') await screenshot(page, 'mobile-pipeline');
+  }
+  await page.getByTitle('Switch to light mode').click();
   if (real) await checkRecovery(page, ownerEmail);
   expect(errors).toEqual([]);
 });

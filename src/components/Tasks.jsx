@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus, Calendar, Link as LinkIcon, Trash2, CheckCircle2,
@@ -31,7 +31,10 @@ export default function Tasks() {
   const [dragOverStatus, setDragOverStatus] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const selectedId = params.get('task');
   const [searchQuery, setSearchQuery] = useState('');
+  const [due, setDue] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [formData, setFormData] = useState({
@@ -47,6 +50,7 @@ export default function Tasks() {
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return tasks.filter(t => {
+      if (selectedId) return String(t.id) === selectedId;
       const matchesQ = !q || t.title.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q);
       const matchesPriority = priorityFilter === 'all' || t.priority === priorityFilter;
       const matchesAssignee =
@@ -59,9 +63,9 @@ export default function Tasks() {
           : t.assignedTo === assigneeFilter;
       return matchesQ && matchesPriority && matchesAssignee;
     });
-  }, [tasks, searchQuery, priorityFilter, assigneeFilter, user?.id]);
+  }, [tasks, selectedId, searchQuery, priorityFilter, assigneeFilter, user?.id]);
 
-  const getTasksByStatus = (status) => filteredTasks.filter(t => t.status === status);
+
 
   const handleDragStart = (e, taskId) => {
     setDraggedTask(taskId);
@@ -136,6 +140,13 @@ export default function Tasks() {
   const isOverdue = (task) =>
     task.dueDate && task.status !== 'completed' && new Date(task.dueDate) < new Date(new Date().setHours(0, 0, 0, 0));
 
+  const matchesDue = (task, filter) => {
+    if (selectedId || filter === 'all') return true;
+    if (filter === 'overdue') return isOverdue(task);
+    return task.status !== 'completed' && task.dueDate && new Date(task.dueDate).toDateString() === new Date().toDateString();
+  };
+  const getTasksByStatus = status => filteredTasks.filter(t => t.status === status && matchesDue(t, due));
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -145,24 +156,25 @@ export default function Tasks() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Team Tasks</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Team tasks</h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Coordinate follow-ups, demos, and internal action items
+            {tasks.filter(t => t.status !== 'completed').length} open · {tasks.filter(isOverdue).length} overdue
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className={selectedId ? "hidden" : "flex items-center gap-2.5 flex-wrap"}>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter tasks..."
+              aria-label="Filter tasks" placeholder="Filter tasks..."
               className="h-9 pl-9 pr-3 text-xs tether-input w-44 sm:w-56"
             />
           </div>
           <select
+            aria-label="Filter by priority"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
             className="h-9 px-3 text-xs tether-input cursor-pointer"
@@ -197,15 +209,25 @@ export default function Tasks() {
         </div>
       </div>
 
+      {selectedId ? <div className="board-tools">
+        <span>{filteredTasks.length ? 'Showing the selected task' : 'Task unavailable'}</span>
+        <button onClick={() => { setParams({}); setDue('all'); setSearchQuery(''); setPriorityFilter('all'); setAssigneeFilter('all'); }}>Show all tasks</button>
+      </div> : <div className="board-tools">
+        {['all', 'today', 'overdue'].map(key => (
+          <button key={key} aria-pressed={due === key} onClick={() => setDue(key)}>
+            {{all:'All tasks', today:'Due today', overdue:'Overdue'}[key]} · {filteredTasks.filter(task => matchesDue(task,key)).length}
+          </button>
+        ))}
+      </div>}
       {/* Board */}
-      <div className="overflow-x-auto pb-3">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 min-w-[740px]">
+      <div className="kanban overflow-x-auto pb-3">
+        <div className="task-board grid grid-cols-3 gap-4">
           {STATUSES.map((column) => {
             const columnTasks = getTasksByStatus(column.id);
             const StatusIcon = column.icon;
 
             return (
-              <div key={column.id} className="flex flex-col min-h-[540px]">
+              <div key={column.id} className="board-lane flex flex-col">
                 <div className="rounded-t-2xl bg-white dark:bg-[#080808] border border-b-0 border-slate-200/80 dark:border-white/[0.08] overflow-hidden">
                   <div className={`h-1 w-full ${column.bar}`} />
                   <div className="px-4 py-3 flex items-center justify-between">

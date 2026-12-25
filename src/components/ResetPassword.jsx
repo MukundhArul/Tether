@@ -46,7 +46,7 @@ export default function ResetPassword() {
       subtitle="Choose a strong password for your Tether CRM account"
     >
       {error && (
-        <div className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-lg p-3 text-xs mb-4">
+        <div role="alert" className="bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 rounded-lg p-3 text-xs mb-4">
           {error}
         </div>
       )}
@@ -60,11 +60,11 @@ export default function ResetPassword() {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor="new-password" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
               New Password
             </label>
             <div className="relative">
-              <input
+              <input id="new-password" autoComplete="new-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 minLength={6}
@@ -75,6 +75,7 @@ export default function ResetPassword() {
               />
               <button
                 type="button"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword((p) => !p)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
@@ -84,10 +85,10 @@ export default function ResetPassword() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor="confirm-password" className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
               Confirm Password
             </label>
-            <input
+            <input id="confirm-password" autoComplete="new-password"
               type={showPassword ? 'text' : 'password'}
               required
               minLength={6}
