@@ -29,6 +29,22 @@ Set the production origin as the Auth site URL and allow the exact production an
 
 ## Optional live email
 
+Choose one provider per frontend build. Keep `VITE_EMAIL_DELIVERY=log` until the intended provider is configured. The function uses separate workspace allowlists. Remove an allowlist to disable the corresponding provider server-side. Switching the UI alone does not disable the other endpoint. No failed delivery is retried through a different provider.
+
+### Gmail with Google OAuth
+
+1. In a Google Cloud project, enable the Gmail API. Configure the consent screen and add the intended Google accounts as test users while testing. Review Google's [scope requirements](https://developers.google.com/workspace/gmail/api/auth/scopes) before public use.
+2. Create a Web application OAuth client. Add the exact frontend origins, including the port for local development, to Authorized JavaScript origins. The [Google Identity Services token model](https://developers.google.com/identity/oauth2/web/guides/use-token-model) uses a popup. Only the public client ID goes in `VITE_GOOGLE_CLIENT_ID`. Never add a client secret to the browser.
+3. Set `GMAIL_ORG_IDS` to the comma-separated UUIDs of approved workspaces in the Edge Function environment. Deploy `send-email` with JWT verification enabled. Gmail does not require Resend credentials.
+4. Set `VITE_EMAIL_DELIVERY=gmail`, rebuild, then choose **Email → Connect Gmail**. Confirm the displayed sender and test one message to an inbox you control. Verify the recipient inbox separately. “Gmail accepted” means the Gmail API accepted the request. This integration cannot read delivery receipts or inbox messages.
+5. To return to log mode, clear `GMAIL_ORG_IDS` and rebuild with `VITE_EMAIL_DELIVERY=log`.
+
+The app requests `email` and `gmail.send` only. Any member of an approved workspace can authorize their own mailbox. The short-lived access token stays in tab memory and is passed to the Edge Function for sender verification and sending. Keep request bodies out of logs. Reloading, changing workspaces or expiry requires reconnecting. Disconnect clears the session and requests revocation from Google. There is no background sending or refresh token. Subjects, bodies and recipients appear in shared workspace history. If a result is unconfirmed, check Gmail Sent before trying again.
+
+Use `npm run test:gmail` to simulate consent, cancellation, disconnect and sending without a Google account or network calls to Google. The local stack test separately exercises the function with a real disposable database and simulated Google responses.
+
+### Resend
+
 Verify a sending domain in Resend. Configure the following server secrets through Supabase's secrets dashboard. Deploy the function with `supabase functions deploy send-email`.
 
 | Secret | Value |

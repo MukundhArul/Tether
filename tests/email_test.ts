@@ -73,3 +73,60 @@ Deno.test('Mail requires login, records provider outcomes and respects idempoten
     }
   }
 });
+
+Deno.test('Gmail verifies identity, encodes Unicode and pauses on throttling', async () => {
+  const orgId = crypto.randomUUID();
+  const original = globalThis.fetch;
+  const env = { SUPABASE_URL: 'http://localhost', SUPABASE_SERVICE_ROLE_KEY: 'local-service', GMAIL_ORG_IDS: orgId };
+  const before = Object.keys(env).map(k => [k, Deno.env.get(k)] as const);
+  const sender = 'alex@example.test';
+  const googleToken = 'local-gmail-token';
+  const mail = { requestId: crypto.randomUUID(), leadId: 1, to: 'demo@example.test',
+    subject: 'Hello ✨ こんにちは, Tether', body: 'Welcome 🎉\nHi' };
+  let sent = 0, raw = '', expired = false;
+  const call = (changes = {}) => handler(new Request('http://localhost', {
+    method: 'POST', headers: { Authorization: 'Bearer local' },
+    body: JSON.stringify({ provider: 'gmail', orgId, sender, googleToken, emails: [mail], ...changes }),
+  }));
+  try {
+    for (const [k,v] of Object.entries(env)) Deno.env.set(k,v);
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const auth = new Headers(init?.headers).get('Authorization');
+      if (url.startsWith('http://localhost/')) {
+        if (auth?.includes(googleToken) || String(init?.body).includes(googleToken)) throw Error('Token leaked');
+        if (url.endsWith('/user')) return Response.json({ id: 'test' });
+        if (url.endsWith('/reserve_mail')) return Response.json({ status: 'reserved' });
+        if (init?.method === 'PATCH') return Response.json([{id: -1}]);
+      }
+      if (auth !== 'Bearer ' + googleToken) throw Error('Wrong token');
+      if (url === 'https://www.googleapis.com/oauth2/v3/userinfo') {
+        return Response.json({ email: sender, email_verified: true }, { status: expired ? 401 : 200 });
+      }
+      if (url !== 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') throw Error('Wrong provider');
+      raw = JSON.parse(String(init?.body)).raw;
+      return Response.json({ id: 'abc' }, { status: ++sent === 1 ? 200 : 429 });
+    }) as typeof fetch;
+    if ((await call({sender:'other@example.test'})).status !== 401) throw Error('Mismatched account');
+    if ((await call({googleToken: null})).status !== 400) throw Error('Missing OAuth token');
+    expired = true;
+    if ((await call()).status !== 401) throw Error('Expired OAuth token');
+    expired = false;
+    await call({emails:[{...mail,subject:'hello\r\nBcc: x@example.test'}]});
+    if (sent) throw Error('Unexpected send');
+    const result = await (await call()).json();
+    if (result.results[0].messageId !== 'gmail:abc' || !/^[\w-]+$/.test(raw)) throw Error('Gmail result');
+    const mime = atob(raw.replaceAll('-', '+').replaceAll('_', '/'));
+    const decode = (v: string) => new TextDecoder().decode(Uint8Array.from(atob(v), c => c.charCodeAt(0)));
+    const subject = [...mime.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)].map(m => decode(m[1])).join('');
+    if (subject !== mail.subject || decode(mime.split('\r\n\r\n')[1]) !== 'Welcome 🎉\r\nHi') throw Error('MIME');
+    const batch = await (await call({emails:[mail,{...mail,requestId:crypto.randomUUID()}]})).json();
+    if (!batch.paused || batch.results[1].status !== 'skipped' || Number(sent) !== 2) throw Error('Throttle');
+  } finally {
+    globalThis.fetch = original;
+    for (const [k,v] of before) {
+      if (v === undefined) Deno.env.delete(k);
+      else Deno.env.set(k,v);
+    }
+  }
+});

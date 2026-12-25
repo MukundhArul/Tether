@@ -58,6 +58,7 @@
     "test:mail-local": "deno test --allow-env --allow-net=127.0.0.1:54321,127.0.0.1:54324,127.0.0.1:14321,127.0.0.1:14324 tests/local_mail_test.ts",
     "test:stack": "node tests/local-stack.mjs",
     "test:e2e": "playwright test",
+    "test:gmail": "playwright test --config playwright.gmail.config.js",
     "verify": "npm run lint && npm test && npm run test:db && npm run test:edge && npm run build"
   },
   "engines": {

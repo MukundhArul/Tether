@@ -11,7 +11,29 @@ const screenshot = async (page, name) => {
 };
 
 // Exercise the same React app offline. CI repeats the flow with the Supabase stack.
-async function fixture(page) {
+async function fixture(page, gmail) {
+  if (gmail) {
+    await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: `let grantCount = 0;
+        window.google = { accounts: { oauth2: {
+          initTokenClient: (options) => ({
+            requestAccessToken() {
+              if (options.scope !== 'email https://www.googleapis.com/auth/gmail.send' ||
+                  options.include_granted_scopes !== false) throw Error('Unexpected OAuth scope');
+              if (++grantCount === 1) options.error_callback({type:'popup_closed'});
+              else options.callback({access_token:'fixture-gmail-token',expires_in:3600});
+            }
+          }),
+          hasGrantedAllScopes: () => true,
+          revoke: (_, done) => done(),
+        }}};`,
+    }));
+    await page.route('https://www.googleapis.com/oauth2/v3/userinfo', route => route.fulfill({
+      json: { email: 'alex@example.test', email_verified: true },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }));
+  }
   const user = {
     id: randomUUID(),
     email: 'alex@example.test',
@@ -33,6 +55,18 @@ async function fixture(page) {
     const req = route.request(), url = new URL(req.url()), table = url.pathname.split('/').at(-1);
     const json = (data) => route.fulfill({ json: data, headers: { 'Access-Control-Allow-Origin': '*' } });
     const body = req.postDataJSON();
+    if (table === 'send-email') {
+      expect(gmail).toBe(true);
+      expect(body.provider).toBe('gmail');
+      expect(body.sender).toBe('alex@example.test');
+      expect(body.googleToken).toBe('fixture-gmail-token');
+      expect(body.orgId).toBe(org.id);
+      expect(body.emails).toHaveLength(1);
+      const item = body.emails[0];
+      expect(item.to).toBe('jamie@example.test');
+      expect(item.body).toBe('Thanks for your time');
+      return json({results:[{ requestId:item.requestId, status:'accepted', messageId:'gmail:offline' }]});
+    }
     if (table === 'signup') {
       expect(url.searchParams.get('redirect_to')).toBe(new URL('/', page.url()).href);
       return json({
@@ -99,7 +133,8 @@ async function fixture(page) {
 }
 
 test('signup, onboarding, lead, note, email log, task, win and reload', async ({ page }) => {
-  if (!real) await fixture(page);
+  const gmail = Boolean(test.info().config.metadata.gmail);
+  if (!real) await fixture(page, gmail);
   const errors = [];
   page.on('pageerror', (e) => {
     errors.push(e.message);
@@ -142,8 +177,25 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
   await button(page, 'Custom Email').click();
   await page.getByPlaceholder('Email subject').fill('Proposal');
   await page.getByPlaceholder('Write your email here...').fill('Thanks for your time');
-  await button(page, 'Log Email').click();
-  await expect(page.getByText('Email Logged')).toBeVisible();
+  if (gmail) {
+    const connect = button(page, 'Connect Gmail');
+    const send = button(page, 'Send Email');
+    await expect(send).toBeDisabled();
+    await connect.click();
+    await expect(page.getByText(/Gmail was not connected/)).toBeVisible();
+    await expect(send).toBeDisabled();
+    await connect.click();
+    await expect(page.getByText('From alex@example.test')).toBeVisible();
+    await button(page, 'Disconnect').click();
+    await expect(send).toBeDisabled();
+    await connect.click();
+    await send.click();
+    await expect(page.getByText('Email Accepted')).toBeVisible();
+    expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain('fixture-gmail-token');
+  } else {
+    await button(page, 'Log Email').click();
+    await expect(page.getByText('Email Logged')).toBeVisible();
+  }
   await page.reload();
   await expect(page.getByText('Confirm proposal', { exact: true }).first()).toBeVisible();
   if (real) {

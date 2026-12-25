@@ -13,6 +13,29 @@ function jsonResponse(body: unknown, status = 200) {
 type Mail = { requestId: string; leadId: number; to: string; subject: string; body: string };
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
+// Gmail MIME envelopes accept exactly one plain address without display names or controls.
+const plainAddress = /^[a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9.-]+\.[a-z0-9-]+$/i;
+
+function base64(value: string) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+// Fold encoded words at character boundaries, including multibyte names and emoji.
+function gmailRaw(from: string, to: string, subject: string, body: string) {
+  const words = subject.match(/.{1,10}/gsu) || [];
+  const encoded = words.map(word => '=?UTF-8?B?' + base64(word) + '?=').join('\r\n ');
+  const raw = [
+    'From: ' + from, 'To: ' + to, 'Subject: ' + encoded,
+    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64', '',
+    base64(body.replace(/\r?\n/g, '\r\n')).match(/.{1,76}/g)?.join('\r\n'),
+  ].join('\r\n');
+  return btoa(raw).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
 export async function handler(req: Request) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return jsonResponse({ error: 'POST required' }, 405);
@@ -40,11 +63,35 @@ export async function handler(req: Request) {
   ) {
     return jsonResponse({ error: 'Invalid batch' }, 400);
   }
-  const allowed = (Deno.env.get('EMAIL_ORG_IDS') || '').split(',').map((item) => item.trim());
+  const gmail = parsed.provider === 'gmail';
+  if (parsed.provider !== undefined && !gmail && parsed.provider !== 'resend') {
+    return jsonResponse({ error: 'Unsupported provider' }, 400);
+  }
+  const allowed = (Deno.env.get(gmail ? 'GMAIL_ORG_IDS' : 'EMAIL_ORG_IDS') || '').split(',').map((item) => item.trim());
   if (!allowed.includes(orgId)) return jsonResponse({ error: 'Workspace not approved' }, 403);
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const from = Deno.env.get('EMAIL_FROM');
-  if (!apiKey || !from) return jsonResponse({ error: 'Mail disabled' }, 503);
+  let gmailFrom = '';
+  if (gmail) {
+    if (lookup !== undefined || typeof parsed.googleToken !== 'string' ||
+        !/^[\x21-\x7e]{12,4096}$/.test(parsed.googleToken)) {
+      return jsonResponse({ error: 'Reconnect Gmail' }, 400);
+    }
+    const profile = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: 'Bearer ' + parsed.googleToken },
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+    if (!profile || profile.status === 429 || profile.status >= 500) {
+      return jsonResponse({ error: 'Google account check unavailable' }, 503);
+    }
+    const account = profile.ok ? await profile.json() : null;
+    if (!account?.email_verified || typeof account.email !== 'string' ||
+        !plainAddress.test(account.email) || account.email !== parsed.sender) {
+      return jsonResponse({ error: 'Reconnect Gmail' }, 401);
+    }
+    gmailFrom = account.email;
+  }
+  if (!gmail && (!apiKey || !from)) return jsonResponse({ error: 'Mail disabled' }, 503);
   const headers = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' };
   if (lookup !== undefined) {
     if (typeof lookup !== 'string' || !uuid.test(lookup)) {
@@ -84,6 +131,7 @@ export async function handler(req: Request) {
     if (
       typeof requestId !== 'string' || !uuid.test(requestId) || !Number.isSafeInteger(leadId) ||
       typeof to !== 'string' || to.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to) ||
+      (gmail && !plainAddress.test(to)) ||
       typeof subject !== 'string' || !subject.trim() || subject.length > 200 || /[\r\n]/.test(subject) ||
       typeof body !== 'string' || !body.trim() || body.length > 10000
     ) {
@@ -114,7 +162,15 @@ export async function handler(req: Request) {
         results.push({ ...record, requestId });
         continue;
       }
-      const res = await fetch('https://api.resend.com/emails', {
+      const res = gmail ? await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+        method: 'POST',
+        signal: AbortSignal.timeout(12000),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + parsed.googleToken,
+        },
+        body: JSON.stringify({ raw: gmailRaw(gmailFrom, to, subject, body) }),
+      }) : await fetch('https://api.resend.com/emails', {
         method: 'POST',
         signal: AbortSignal.timeout(8000),
         headers: {
@@ -124,7 +180,8 @@ export async function handler(req: Request) {
         },
         body: JSON.stringify({ from, to: [to], subject, text: body, reply_to: email }),
       });
-      const messageId = res.ok ? (await res.json()).id : null;
+      const providerId = res.ok ? (await res.json()).id : null;
+      const messageId = providerId && gmail ? 'gmail:' + providerId : providerId;
       const status = messageId ? 'accepted' : res.status >= 400 && res.status < 500 ? 'failed' : 'unknown';
       const saved = await fetch(url + '/rest/v1/email_logs?request_id=eq.' + requestId, {
         method: 'PATCH',

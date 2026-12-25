@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { useWorkspaceRows } from '../lib/workspace';
+import { authorizeGmail } from '../lib/gmail';
 import { deliver } from '../lib/delivery';
 import { supabase } from '../lib/supabaseClient';
 
@@ -14,7 +15,9 @@ export const useEmail = () => {
   return context;
 };
 
-const live = import.meta.env.VITE_EMAIL_DELIVERY === 'live';
+const gmailMode = import.meta.env.VITE_EMAIL_DELIVERY === 'gmail';
+const googleId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const live = gmailMode || import.meta.env.VITE_EMAIL_DELIVERY === 'live';
 const nextId = () => Date.now() * 1000 + Math.floor(Math.random() * 1000);
 
 export function EmailProvider({ children }) {
@@ -23,6 +26,36 @@ export function EmailProvider({ children }) {
   const templates = useWorkspaceRows('email_templates', orgId);
   const history = useWorkspaceRows('email_logs', orgId, 'sent_at');
   const pending = useRef(new Map());
+  const [connection, setConnection] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!connection) return;
+    const timer = setTimeout(() => {
+      setConnection(null);
+      setError('Gmail authorization expired. Reconnect to send.');
+    }, connection.expiresAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [connection]);
+  async function connect() {
+    setBusy(true);
+    setError('');
+    try {
+      setConnection(await authorizeGmail(googleId));
+    } catch (err) {
+      setError(err.message || 'Gmail connection failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  function disconnect() {
+    setConnection(null);
+    setError('');
+    if (connection) window.google.accounts.oauth2.revoke(connection.token, () => {});
+  }
+  const gmail = gmailMode ? {
+    configured: Boolean(googleId), address: connection?.address, busy, error, connect, disconnect,
+  } : null;
   const emailLogs = history.rows.map((row) => ({
     ...row,
     leadId: row.lead_id,
@@ -39,8 +72,11 @@ export function EmailProvider({ children }) {
   const deleteTemplate = (id) => getTemplate(id) && templates.write('delete', undefined, getTemplate(id));
 
   async function queueBulkEmails(emails) {
+    if (gmailMode && (!connection || connection.expiresAt <= Date.now())) {
+      throw new Error('Connect Gmail before sending.');
+    }
     const batch = emails.map(({ leadId, leadName, to, subject, body, templateId }) => {
-      const key = JSON.stringify([leadId, to, subject, body]);
+      const key = JSON.stringify([connection?.address, leadId, to, subject, body]);
       if (!pending.current.has(key)) pending.current.set(key, crypto.randomUUID());
       return {
         key,
@@ -77,6 +113,9 @@ export function EmailProvider({ children }) {
           supabase.functions.invoke('send-email', {
             body: {
               orgId,
+              ...(gmailMode ? {
+                provider: 'gmail', googleToken: connection.token, sender: connection.address,
+              } : {}),
               emails: items.map(({ requestId, leadId, to, subject, body }) => ({
                 requestId,
                 leadId,
@@ -85,6 +124,12 @@ export function EmailProvider({ children }) {
                 body,
               })),
             },
+          }).then(result => {
+            if (gmailMode && result.error?.context?.status === 401) {
+              setConnection(null);
+              setError('Reconnect Gmail to continue.');
+            }
+            return result;
           }),
       );
     }
@@ -133,6 +178,7 @@ export function EmailProvider({ children }) {
         updateTemplate,
         deleteTemplate,
         live,
+        gmail,
         checkDelivery,
         emailLogs,
         queueBulkEmails,

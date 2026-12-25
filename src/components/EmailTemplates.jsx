@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Edit2, Trash2, X, Save, Mail, History } from 'lucide-react';
+import GmailConnection from './GmailConnection';
 import { useEmail } from '../context/EmailContext';
 
 export default function EmailTemplates() {
@@ -95,6 +96,7 @@ export default function EmailTemplates() {
           </button>
         </div>
       </div>
+      <GmailConnection />
 
       {templates.length > 0 && <div className="board-tools">
         <input type="search" className="tether-input" placeholder="Search templates…" aria-label="Search templates" value={search} onChange={e => setSearch(e.target.value)} />

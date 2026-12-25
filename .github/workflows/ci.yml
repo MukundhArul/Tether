@@ -30,6 +30,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:gmail
       - name: Start disposable Supabase with the locked CLI
         run: npx supabase start -x studio,imgproxy,storage-api,supavisor,logflare,vector,postgres-meta
       - name: Verify the browser journey and local mail

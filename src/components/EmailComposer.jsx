@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, AlertCircle, CheckCircle2 } from 'lucide-react';
+import GmailConnection from './GmailConnection';
 import { useEmail } from '../context/EmailContext';
 
 function splitLeadName(lead) {
@@ -27,7 +28,7 @@ function interpolateTemplate(text, leadData) {
 
 export default function EmailComposer({ lead, initialLead, isOpen, onClose, onSent }) {
   const leadData = lead || initialLead;
-  const { templates, live, sendEmail, getTemplate } = useEmail();
+  const { templates, live, gmail, sendEmail, getTemplate } = useEmail();
   const [mode, setMode] = useState('quick');
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
   const [subject, setSubject] = useState('');
@@ -105,7 +106,7 @@ export default function EmailComposer({ lead, initialLead, isOpen, onClose, onSe
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          onClick={onClose}
+          onClick={isLoading ? undefined : onClose}
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-end bg-slate-950/50 backdrop-blur-sm p-4"
         >
           <motion.div
@@ -120,11 +121,12 @@ export default function EmailComposer({ lead, initialLead, isOpen, onClose, onSe
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">Email {fullName}</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{leadData.email || 'No email address on file'}</p>
               </div>
-              <button onClick={onClose} className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-xl text-slate-400">
+              <button onClick={isLoading ? undefined : onClose} className="p-1.5 hover:bg-slate-100 dark:hover:bg-white/5 rounded-xl text-slate-400">
                 <X size={18} />
               </button>
             </div>
 
+            {gmail && <div className="mx-6 mt-3"><GmailConnection disabled={isLoading} /></div>}
             <div className="flex border-b border-slate-100 dark:border-white/10 px-6">
               <button
                 onClick={() => setMode('quick')}
@@ -245,14 +247,14 @@ export default function EmailComposer({ lead, initialLead, isOpen, onClose, onSe
                 </a>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={onClose}
+                    onClick={isLoading ? undefined : onClose}
                     className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-white/10 rounded-xl hover:bg-white dark:hover:bg-white/5"
                   >
                     Cancel
                   </button>
                   <button
                     onClick={handleSend}
-                    disabled={isLoading || !subject || !body}
+                    disabled={isLoading || (gmail && !gmail.address) || !subject || !body}
                     className="px-4 py-2 bg-primary-600 text-white rounded-xl hover:bg-primary-700 text-xs font-semibold disabled:opacity-40 flex items-center gap-1.5"
                   >
                     <Send size={14} />

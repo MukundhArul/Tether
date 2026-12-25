@@ -1,12 +1,13 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Send, CheckCircle, AlertCircle } from 'lucide-react';
+import GmailConnection from './GmailConnection';
 import { useEmail } from '../context/EmailContext';
 import { uniqueRecipients } from '../lib/delivery';
 import { useLeads } from '../context/LeadsContext';
 
 export default function BulkEmailSender({ isOpen, selectedLeadIds, onClose, onSent }) {
-  const { templates, live, queueBulkEmails, getTemplate } = useEmail();
+  const { templates, live, gmail, queueBulkEmails, getTemplate } = useEmail();
   const { leads: workspaceLeads } = useLeads();
   const leads = useMemo(() => {
     const selected = new Set(selectedLeadIds);
@@ -150,12 +151,13 @@ export default function BulkEmailSender({ isOpen, selectedLeadIds, onClose, onSe
                       : `${sentCount} email(s) logged. No messages were sent.`}
                   </p>
                   {incomplete && <p role="alert" className="mx-auto mt-4 max-w-sm text-sm text-amber-700 dark:text-amber-300">
-                    Check email history and Resend before retrying. Retrying the entire campaign could send duplicates.
+                    Check email history and {gmail ? 'Gmail Sent' : 'Resend'} before retrying. Retrying the entire campaign could send duplicates.
                   </p>}
                   <button onClick={close} className="mt-5 rounded-xl bg-primary-600 px-5 py-2 text-sm text-white">Done</button>
                 </div>
               ) : (
                 <div className="space-y-5">
+                  <GmailConnection disabled={isLoading} />
                   {error && (
                     <div className="p-3 bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 rounded-xl flex items-start gap-2">
                       <AlertCircle size={16} className="text-rose-600 dark:text-rose-400 flex-shrink-0 mt-0.5" />
@@ -282,7 +284,7 @@ export default function BulkEmailSender({ isOpen, selectedLeadIds, onClose, onSe
                   </button>
                   <button
                     onClick={handleSendBulk}
-                    disabled={isLoading || !subject || !body || filteredLeads.length === 0}
+                    disabled={isLoading || (gmail && !gmail.address) || !subject || !body || filteredLeads.length === 0}
                     className="px-4 py-2 bg-primary-600 text-white rounded-xl hover:bg-primary-700 text-xs font-semibold disabled:opacity-40 flex items-center gap-1.5"
                   >
                     <Send size={14} />

@@ -6,7 +6,7 @@ import { useEmail } from '../context/EmailContext';
 
 export default function EmailHistory({ leadId }) {
   const navigate = useNavigate();
-  const { live, checkDelivery, getLeadEmailHistory, getEmailStats, emailLogs } = useEmail();
+  const { live, gmail, checkDelivery, getLeadEmailHistory, getEmailStats, emailLogs } = useEmail();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
@@ -28,7 +28,7 @@ export default function EmailHistory({ leadId }) {
   const getStatusBadge = (log) => {
     if (log.provider_event) return log.provider_event.replaceAll('_',' ');
     if (log.status === 'unknown') return 'Unconfirmed';
-    if (log.status === 'accepted') return 'Accepted';
+    if (log.status === 'accepted') return log.provider_id?.startsWith('gmail:') ? 'Gmail accepted' : 'Accepted';
     if (log.status === 'failed') return 'Failed';
     if (log.bounced) return 'Bounced';
     if (log.openedAt) return 'Opened';
@@ -134,7 +134,7 @@ export default function EmailHistory({ leadId }) {
                   </div>
                 </div>
 
-                {live && log.provider_id && <button className="text-xs font-semibold text-primary-600" onClick={()=>checkDelivery(log.request_id)}>Check delivery</button>}
+                {live && !gmail && log.provider_id && !log.provider_id.startsWith('gmail:') && <button className="text-xs font-semibold text-primary-600" onClick={()=>checkDelivery(log.request_id)}>Check delivery</button>}
                 <span className={`capitalize inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getStatusColor(log)}`}>
                   {getStatusBadge(log)}
                 </span>

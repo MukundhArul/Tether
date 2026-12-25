@@ -34,7 +34,7 @@ With Docker running, use `npx supabase start` from this directory. Local migrati
 - Drag a deal or use its stage selector. Customize the six display labels in workspace settings. The underlying stages and weights remain fixed.
 - Book wins and losses on the date of the transition. Reopening clears the close date. Charts use local calendar periods and current, unarchived records. Weighted pipeline includes all open deals.
 - Use the notification bell for assignments and overdue work. Owners and admins can inspect the latest 50 changes in Team & Members.
-- Log outreach, open a draft in a mail client, or [configure live sending](docs/deployment.md). History distinguishes accepted, failed and unconfirmed messages. Check delivery retrieves the latest available provider event.
+- Log outreach, open a draft in a mail client, or [configure live sending](docs/deployment.md). Choose Gmail with Google OAuth or Resend. History distinguishes accepted, failed and unconfirmed messages. Delivery lookup requires Resend with read access.
 - Open a prefilled Google Calendar draft or download an ICS file. Calendar drafts require a manual save. Where a [browser summarizer](https://developer.chrome.com/docs/ai/summarizer-api) is already available, summarize up to ten recent notes locally.
 
 ![Pipeline](docs/screenshots/pipeline.png)
@@ -58,6 +58,7 @@ Each user has separate notifications. Live email also requires server approval f
 
 | Command | Scope |
 | --- | --- |
+| `npm run test:gmail` | Local Gmail browser simulation with mock OAuth and provider responses |
 | `npm run verify` | ESLint, Vitest, PostgreSQL migrations and policies in PGlite, Deno checks with fake mail, production build |
 | `npm run test:e2e` | Playwright with synthetic Supabase responses by default |
 | `npm run preview` | Serve the latest production build locally |

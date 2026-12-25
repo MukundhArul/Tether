@@ -17,7 +17,7 @@ import { useEmail } from '../context/EmailContext';
 export default function NavigationDock({ collapsed, onToggle }) {
   const { tasks } = useTasks();
   const { user } = useAuth();
-  const { live } = useEmail();
+  const { live, gmail } = useEmail();
   const count = tasks.filter((t) => t.assignedTo === user.id && t.status !== 'completed').length;
   const items = [
     ['/', LayoutDashboard, 'Overview'],
@@ -50,9 +50,9 @@ export default function NavigationDock({ collapsed, onToggle }) {
           </NavLink>
         </React.Fragment>
       ))}
-      <div className="rail-foot" title={live ? 'Live email' : 'Emails are logged without sending'}>
-        <span className={'h-2 w-2 rounded-full ' + (live ? 'bg-emerald-400' : 'bg-amber-300')} />
-        <span>{live ? 'Live email' : 'Log-only email'}</span>
+      <div className="rail-foot" title={gmail ? gmail.address || 'Connect Gmail in Email' : live ? 'Live email' : 'Emails are logged without sending'}>
+        <span className={'h-2 w-2 rounded-full ' + ((gmail ? gmail.address : live) ? 'bg-emerald-400' : 'bg-amber-300')} />
+        <span>{gmail ? (gmail.address ? 'Gmail connected' : 'Connect Gmail') : live ? 'Live email' : 'Log-only email'}</span>
       </div>
     </nav>
   );

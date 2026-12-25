@@ -57,14 +57,38 @@ Deno.test('authenticated CRM mail is recorded once and reaches the local Mailpit
   }
   Deno.env.set('SUPABASE_URL', base);
   Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', service);
+  Deno.env.delete('GMAIL_ORG_IDS');
   Deno.env.set('EMAIL_ORG_IDS', orgId);
   Deno.env.set('RESEND_API_KEY', 'offline-test');
   Deno.env.set('EMAIL_FROM', 'tether@example.test');
   const original = globalThis.fetch;
   let sends = 0;
+  let gmailSends = 0;
+  const googleToken = 'offline-google-token';
+  const sender = 'alex@example.test';
   const providerId = crypto.randomUUID();
   try {
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const endpoint = String(input);
+      if (endpoint === 'https://www.googleapis.com/oauth2/v3/userinfo' ||
+          endpoint === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') {
+        if (new Headers(init?.headers).get('Authorization') !== 'Bearer ' + googleToken) {
+          throw Error('Unexpected Google credentials');
+        }
+        if (endpoint.endsWith('userinfo')) return Response.json({ email: sender, email_verified: true });
+        gmailSends++;
+        const { raw } = JSON.parse(String(init?.body));
+        const mime = atob(raw.replaceAll('-', '+').replaceAll('_', '/'));
+        if (!mime.startsWith('From: ' + sender + '\r\nTo: ' + to + '\r\n')) throw Error('Wrong envelope');
+        const text = atob(mime.split('\r\n\r\n')[1]);
+        const local = await original(inbox + '/send', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ From: { Email: sender }, To: [{ Email: to }], Subject: 'Gmail ' + run, Text: text }),
+        });
+        await local.text();
+        if (!local.ok) throw Error('Mailpit failed');
+        return Response.json({ id: 'local-google-id' });
+      }
       if (String(input) === 'https://api.resend.com/emails/' + providerId) {
         return Response.json({ last_event: 'delivered' });
       }
@@ -105,6 +129,23 @@ Deno.test('authenticated CRM mail is recorded once and reaches the local Mailpit
     const logs = await api('/rest/v1/email_logs?request_id=eq.' + run, token);
     if (logs.length !== 1 || logs[0].provider_event !== 'delivered') {
       throw Error('Incorrect persisted mail outcome');
+    }
+    const gmailId = crypto.randomUUID();
+    const gmail = { orgId, provider: 'gmail', googleToken, sender,
+      emails: [{ ...payload.emails[0], requestId: gmailId, subject: 'Gmail ' + run }] };
+    if (!(await call(gmail)).error) throw Error('Resend approval must not authorize Gmail');
+    Deno.env.set('GMAIL_ORG_IDS', orgId);
+    Deno.env.delete('RESEND_API_KEY');
+    for (let i = 0; i < 2; i++) {
+      const response = await call(gmail);
+      if (response.results?.[0].status !== 'accepted') throw Error('Gmail delivery failed');
+    }
+    const gmailLogs = await api('/rest/v1/email_logs?request_id=eq.' + gmailId, token);
+    if (gmailSends !== 1 || gmailLogs.length !== 1 || gmailLogs[0].provider_id !== 'gmail:local-google-id' ||
+        JSON.stringify(gmailLogs).includes(googleToken)) throw Error('Gmail record or retry mismatch');
+    const received = await (await original(inbox + '/messages')).json();
+    if (!received.messages.some((m: { Subject: string }) => m.Subject === 'Gmail ' + run)) {
+      throw Error('Gmail simulation missing from Mailpit');
     }
   } finally {
     globalThis.fetch = original;
