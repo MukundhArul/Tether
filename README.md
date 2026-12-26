@@ -12,6 +12,8 @@ Use **Ctrl K** or **⌘ K** to search the workspace. Move through results with t
 
 ![Overview with fictional data](docs/screenshots/dashboard.png)
 
+See the [Google OAuth verification guide](docs/google-verification.md) for production Gmail configuration and reviewer instructions.
+
 ## Run Tether
 
 Use Node 22.19.0, npm, a Supabase project and a modern browser. The app requires a database. Email defaults to logging only.

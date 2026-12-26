@@ -30,7 +30,7 @@ export default function GmailConnection({ disabled = false }) {
             <p className="text-slate-500 dark:text-slate-400 mt-1">
               {!configured ? 'A Google OAuth client ID is required.' : address
                 ? 'Connected for this tab until authorization expires.'
-                : 'Allow sending and confirm your address. Tether cannot read your inbox.'}
+                : 'Tether verifies your Google address and sends only messages you choose. It cannot read your inbox.'}
             </p>
           </div>
         </div>
@@ -40,6 +40,11 @@ export default function GmailConnection({ disabled = false }) {
           {address ? 'Disconnect' : failed ? 'Retry Google' : busy ? 'Connecting…' : ready ? 'Connect Gmail' : 'Loading Google…'}
         </button>}
       </div>
+      <p className="mt-2 leading-relaxed text-slate-600 dark:text-slate-300">
+        Workspace members can see recipients, subjects, message text and status.{' '}
+        <a className="underline" href="/privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+        {' · '}<a className="underline" href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">Manage Google access</a>
+      </p>
       {(failed || error) && <p role="alert" className="mt-2 text-rose-600 dark:text-rose-400">
         {failed ? 'Google could not load. Check your connection.' : error}
       </p>}

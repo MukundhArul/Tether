@@ -12,6 +12,11 @@ export default function AuthShell({ title, subtitle, topRight, children }) {
           <h1>{title}</h1>
           {subtitle && <p className="auth-subtitle">{subtitle}</p>}
           {children}
+          <nav aria-label="About Tether" className="mt-6 flex flex-wrap justify-center gap-4 text-xs underline">
+            <a href="/about.html">About Tether</a>
+            <a href="/privacy.html">Privacy policy</a>
+            <a href="/terms.html">Terms</a>
+          </nav>
         </section>
       </div>
       <aside className="auth-art">

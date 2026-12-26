@@ -58,6 +58,7 @@ Deno.test('authenticated CRM mail is recorded once and reaches the local Mailpit
   Deno.env.set('SUPABASE_URL', base);
   Deno.env.set('SUPABASE_SERVICE_ROLE_KEY', service);
   Deno.env.delete('GMAIL_ORG_IDS');
+  Deno.env.delete('GMAIL_ACCESS');
   Deno.env.set('EMAIL_ORG_IDS', orgId);
   Deno.env.set('RESEND_API_KEY', 'offline-test');
   Deno.env.set('EMAIL_FROM', 'tether@example.test');
@@ -134,7 +135,8 @@ Deno.test('authenticated CRM mail is recorded once and reaches the local Mailpit
     const gmail = { orgId, provider: 'gmail', googleToken, sender,
       emails: [{ ...payload.emails[0], requestId: gmailId, subject: 'Gmail ' + run }] };
     if (!(await call(gmail)).error) throw Error('Resend approval must not authorize Gmail');
-    Deno.env.set('GMAIL_ORG_IDS', orgId);
+    Deno.env.set('GMAIL_ACCESS', 'members');
+    if (!(await call({...gmail, orgId: crypto.randomUUID()})).error) throw Error('Non-member accepted');
     Deno.env.delete('RESEND_API_KEY');
     for (let i = 0; i < 2; i++) {
       const response = await call(gmail);

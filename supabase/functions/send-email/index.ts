@@ -46,7 +46,7 @@ export async function handler(req: Request) {
   if (!url || !key) return jsonResponse({ error: 'Missing Supabase configuration' }, 503);
   const user = await fetch(url + '/auth/v1/user', { headers: { Authorization: auth, apikey: key } });
   if (!user.ok) return jsonResponse({ error: 'Invalid session' }, 401);
-  const { id, email } = await user.json();
+  const { id, email, email_confirmed_at } = await user.json();
   const payload = await req.text();
   if (payload.length > 600000) return jsonResponse({ error: 'Request too large' }, 413);
   let parsed;
@@ -68,7 +68,18 @@ export async function handler(req: Request) {
     return jsonResponse({ error: 'Unsupported provider' }, 400);
   }
   const allowed = (Deno.env.get(gmail ? 'GMAIL_ORG_IDS' : 'EMAIL_ORG_IDS') || '').split(',').map((item) => item.trim());
-  if (!allowed.includes(orgId)) return jsonResponse({ error: 'Workspace not approved' }, 403);
+  if (gmail && Deno.env.get('GMAIL_ACCESS') === 'members') {
+    // Check the caller through RLS before contacting Google. reserve_mail
+    // independently checks membership and the lead at reservation time.
+    if (!email_confirmed_at || !uuid.test(id)) return jsonResponse({ error: 'Confirm your account' }, 403);
+    const member = await fetch(url + '/rest/v1/organization_members?select=user_id&org_id=eq.' +
+      orgId + '&user_id=eq.' + id, {
+      headers: { apikey: key, Authorization: auth },
+    });
+    if (!member.ok || (await member.json())[0]?.user_id !== id) {
+      return jsonResponse({ error: 'Workspace membership required' }, 403);
+    }
+  } else if (!allowed.includes(orgId)) return jsonResponse({ error: 'Workspace not approved' }, 403);
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const from = Deno.env.get('EMAIL_FROM');
   let gmailFrom = '';

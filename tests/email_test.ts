@@ -77,8 +77,10 @@ Deno.test('Mail requires login, records provider outcomes and respects idempoten
 Deno.test('Gmail verifies identity, encodes Unicode and pauses on throttling', async () => {
   const orgId = crypto.randomUUID();
   const original = globalThis.fetch;
-  const env = { SUPABASE_URL: 'http://localhost', SUPABASE_SERVICE_ROLE_KEY: 'local-service', GMAIL_ORG_IDS: orgId };
+  const env = { SUPABASE_URL: 'http://localhost', SUPABASE_SERVICE_ROLE_KEY: 'local-service', GMAIL_ACCESS: "", GMAIL_ORG_IDS: orgId };
   const before = Object.keys(env).map(k => [k, Deno.env.get(k)] as const);
+  const userId = crypto.randomUUID();
+  let confirmed = false, member = false, googleCalls = 0;
   const sender = 'alex@example.test';
   const googleToken = 'local-gmail-token';
   const mail = { requestId: crypto.randomUUID(), leadId: 1, to: 'demo@example.test',
@@ -95,10 +97,15 @@ Deno.test('Gmail verifies identity, encodes Unicode and pauses on throttling', a
       const auth = new Headers(init?.headers).get('Authorization');
       if (url.startsWith('http://localhost/')) {
         if (auth?.includes(googleToken) || String(init?.body).includes(googleToken)) throw Error('Token leaked');
-        if (url.endsWith('/user')) return Response.json({ id: 'test' });
+        if (url.endsWith('/user')) return Response.json({ id: userId, email_confirmed_at: confirmed ? 'today' : null });
+        if (url.includes('/organization_members?')) {
+          if (auth !== 'Bearer local' || !url.endsWith('org_id=eq.' + orgId + '&user_id=eq.' + userId)) throw Error('Wrong membership check');
+          return Response.json(member ? [{ user_id: userId }] : []);
+        }
         if (url.endsWith('/reserve_mail')) return Response.json({ status: 'reserved' });
         if (init?.method === 'PATCH') return Response.json([{id: -1}]);
       }
+      googleCalls++;
       if (auth !== 'Bearer ' + googleToken) throw Error('Wrong token');
       if (url === 'https://www.googleapis.com/oauth2/v3/userinfo') {
         return Response.json({ email: sender, email_verified: true }, { status: expired ? 401 : 200 });
@@ -120,6 +127,15 @@ Deno.test('Gmail verifies identity, encodes Unicode and pauses on throttling', a
     const decode = (v: string) => new TextDecoder().decode(Uint8Array.from(atob(v), c => c.charCodeAt(0)));
     const subject = [...mime.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)].map(m => decode(m[1])).join('');
     if (subject !== mail.subject || decode(mime.split('\r\n\r\n')[1]) !== 'Welcome 🎉\r\nHi') throw Error('MIME');
+    Deno.env.delete('GMAIL_ORG_IDS');
+    if ((await call()).status !== 403) throw Error('Default must deny');
+    Deno.env.set('GMAIL_ACCESS', 'members');
+    const previous = googleCalls;
+    if ((await call()).status !== 403) throw Error('Unconfirmed account');
+    confirmed = true;
+    if ((await call()).status !== 403 || previous !== googleCalls) throw Error('Non-member');
+    member = true;
+    if ((await call({provider:'resend'})).status !== 403) throw Error('Resend must stay restricted');
     const batch = await (await call({emails:[mail,{...mail,requestId:crypto.randomUUID()}]})).json();
     if (!batch.paused || batch.results[1].status !== 'skipped' || Number(sent) !== 2) throw Error('Throttle');
   } finally {
