@@ -439,7 +439,7 @@ function LeadListing() {
             </>
           )}
 
-          <div className="flex p-0.5 rounded-lg bg-slate-200/70 dark:bg-white/[0.06] border border-slate-200/60 dark:border-white/[0.06]">
+          <div className="view-switch flex p-0.5 rounded-lg bg-slate-200/70 dark:bg-white/[0.06] border border-slate-200/60 dark:border-white/[0.06]">
             <button
               onClick={() => { setViewMode('active'); setSelectedLeadIds([]); setPeekLeadId(null); }}
               className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${

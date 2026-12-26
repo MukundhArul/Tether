@@ -1,4 +1,4 @@
-import { workspaceDisplay } from '../lib/workspaceDisplay';
+import { salesStages, workspaceDisplay } from '../lib/workspaceDisplay';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -7,8 +7,8 @@ import {
   ResponsiveContainer, AreaChart, Area, CartesianGrid
 } from 'recharts';
 import {
-  Users, TrendingUp, Wallet, GitBranch, Plus, Download, ArrowUpRight, AlertTriangle, Clock,
-  Activity, CheckCircle2, ArrowRight, Target, XCircle
+  Plus, Download, ArrowUpRight, AlertTriangle, Clock,
+  CheckCircle2, ArrowRight, Target, XCircle
 } from 'lucide-react';
 import { useLeads } from '../context/LeadsContext';
 import { useTasks } from '../context/TasksContext';
@@ -39,14 +39,18 @@ const CustomTooltip = ({ active, payload, label }) => {
 };
 
 const sourceColors = {
-  Facebook: '#3b82f6',
-  'Google Ads': '#ef4444',
-  Website: '#10b981',
-  Twitter: '#0ea5e9',
-  'Walk-in': '#f59e0b',
-  Referral: '#8b5cf6',
-  LinkedIn: '#6366f1',
+  Facebook: '#5a86b5',
+  'Google Ads': '#d98260',
+  Website: '#138473',
+  Twitter: '#64bbce',
+  'Walk-in': '#dab560',
+  Referral: '#aed37a',
+  LinkedIn: '#8b86bc',
 };
+
+function withThousands(bucket) {
+  return { ...bucket, revenue: Math.round(bucket.amount / 1000) };
+}
 
 function getLeadTimestamp(lead) {
   if (lead.createdAt) {
@@ -173,10 +177,10 @@ function Dashboard() {
           leads: intake.length,
           won: slice.filter((l) => l.status === 'Bought').length,
           lost: slice.filter((l) => l.status === 'Lost').length,
-          revenue: Math.round(slice.filter((l) => l.status === 'Bought').reduce((s, l) => s + (Number(l.revenue) || 0), 0) / 1000),
+          amount: slice.filter((l) => l.status === 'Bought').reduce((s, l) => s + (Number(l.revenue) || 0), 0),
         });
       }
-      return buckets;
+      return buckets.map(withThousands);
     }
 
     if (timeframe === '30D') {
@@ -199,10 +203,10 @@ function Dashboard() {
           leads: intake.length,
           won: slice.filter((l) => l.status === 'Bought').length,
           lost: slice.filter((l) => l.status === 'Lost').length,
-          revenue: Math.round(slice.filter((l) => l.status === 'Bought').reduce((s, l) => s + (Number(l.revenue) || 0), 0) / 1000),
+          amount: slice.filter((l) => l.status === 'Bought').reduce((s, l) => s + (Number(l.revenue) || 0), 0),
         });
       }
-      return buckets;
+      return buckets.map(withThousands);
     }
 
     const buckets = [];
@@ -221,10 +225,10 @@ function Dashboard() {
         leads: intake.length,
         won: slice.filter((l) => l.status === 'Bought').length,
         lost: slice.filter((l) => l.status === 'Lost').length,
-        revenue: Math.round(slice.filter((l) => l.status === 'Bought').reduce((s, l) => s + (Number(l.revenue) || 0), 0) / 1000),
+        amount: slice.filter((l) => l.status === 'Bought').reduce((s, l) => s + (Number(l.revenue) || 0), 0),
       });
     }
-    return buckets;
+    return buckets.map(withThousands);
   }, [leads, timeframe]);
 
   // Priority queue combining stale leads and urgent/overdue tasks
@@ -275,30 +279,33 @@ function Dashboard() {
     .map(([name, value], index) => ({
       name,
       value,
-      color: sourceColors[name] || ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#0ea5e9'][index % 5],
+      color: sourceColors[name] || ['#5078aa', '#138473', '#dab560', '#8b86bc', '#64bbce'][index % 5],
     }))
     .sort((a, b) => b.value - a.value);
 
-  const recentActivity = activeLeads
+  const timeline = activeLeads
     .flatMap((lead) =>
       (Array.isArray(lead.timeline) ? lead.timeline : []).map((event) => ({
         ...event,
         leadId: lead.id,
         leadName: lead.name,
+        dealValue: Number(lead.revenue) || 0,
         timestamp: new Date(event.createdAt || lead.createdAt || event.date || lead.dateAdded).getTime() || 0,
       }))
     )
-    .sort((a, b) => b.timestamp - a.timestamp)
-    .slice(0, 5);
+    .sort((a, b) => b.timestamp - a.timestamp);
+  const recentActivity = timeline.slice(0, 5);
+  const latestByLead = new Map();
+  for (const activity of timeline) {
+    if (!latestByLead.has(activity.leadId)) latestByLead.set(activity.leadId, activity);
+    if (latestByLead.size === 3) break;
+  }
 
-  const funnelStages = [
-    { key: 'New', label: 'New', dot: 'bg-blue-500' },
-    { key: 'Contacted', label: 'Contacted', dot: 'bg-violet-500' },
-    { key: 'Demo/Help Scheduled', label: 'Demo Scheduled', dot: 'bg-amber-500' },
-    { key: 'Negotiating', label: 'Negotiating', dot: 'bg-orange-500' },
-    { key: 'Bought', label: 'Won / Bought', dot: 'bg-emerald-500' },
-    { key:'Lost',label:'Lost',dot:'bg-slate-400' },
-  ];
+  const funnelStages = salesStages.map(stage => ({
+    ...stage,
+    count: statusCounts[stage.id] || 0,
+    value: activeLeads.reduce((sum, l) => l.status === stage.id ? sum + (Number(l.revenue) || 0) : sum, 0),
+  }));
 
   const getGreeting = () => {
     const h = new Date().getHours();
@@ -311,10 +318,10 @@ function Dashboard() {
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="space-y-5"
+      className="overview sm:space-y-5"
     >
-      {/* Clean Editorial Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      {/* Daily summary */}
+      <div className="daily-heading flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 mb-1.5">
             <div className="dashboard-date"><CalendarDays size={14}/>{new Date().toLocaleDateString(undefined, {weekday:'long',month:'long',day:'numeric'})}</div>
@@ -349,49 +356,55 @@ function Dashboard() {
         </div>
       </div>
 
-      {/* Connected 4-Cell Telemetry Strip */}
-      <div className="metrics grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <TelemetryCell
-          label="Active Leads"
+      <MobileRevenue data={chartData} money={money} timeframe={timeframe} onChange={setTimeframe} />
+      <div className="mobile-actions">
+        <button onClick={() => setShowAddLead(true)}><Plus size={17} />New Lead</button>
+        <button onClick={() => navigate('/pipeline')}><ArrowUpRight size={17} />Pipeline</button>
+      </div>
+
+      {/* Sales totals */}
+      <div className="metrics">
+        <SalesMetric
+          label="Total leads"
           value={totalLeads.toLocaleString()}
-          meta={`+${newTodayCount} today`}
+          meta={newTodayCount ? `${newTodayCount} added today` : "None added today"}
           onClick={() => navigate('/leads')}
         />
-        <TelemetryCell
-          label="Win Conversion"
+        <SalesMetric
+          label="Lead conversion"
           value={`${conversionRate}%`}
           meta={`${boughtLeads} won · ${lostLeads} lost`}
           onClick={() => navigate('/pipeline')}
         />
-        <TelemetryCell
-          label="Closed Revenue"
+        <SalesMetric
+          label="Closed revenue"
           value={money(totalRevenue)}
           meta={avgDealValue > 0 ? `Avg ${money(avgDealValue)} / deal` : 'No closed deals yet'}
-          highlight="emerald"
           onClick={() => navigate('/pipeline')}
         />
-        <TelemetryCell
-          label="Open Pipeline"
+        <SalesMetric
+          label="Open pipeline"
           value={money(pipelineValue)}
           meta={`${activePipelineLeads} active · ${money(forecast.weightedOpenRevenue)} weighted`}
           onClick={() => navigate('/pipeline')}
         />
       </div>
 
-      {/* Primary Asymmetric Analytics Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* 8-col Chart Panel with View & Timeframe Switchers */}
-        <div className="lg:col-span-8 tether-panel p-5 flex flex-col">
+      {/* Sales activity */}
+      <div className="sales-insights">
+        {/* Sales trends */}
+        <div className="sales-chart tether-panel p-5 flex flex-col">
           <h3 className="text-sm font-semibold mb-4">Sales performance</h3>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100 dark:border-white/[0.06]">
             <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-white/[0.05] w-fit">
               {[
-                { id: 'intake', label: 'Lead Intake' },
+                { id: 'intake', label: 'New leads' },
                 { id: 'revenue', label: `Revenue (${symbol}K)` },
-                { id: 'winloss', label: 'Win / Loss' },
+                { id: 'winloss', label: 'Won / lost' },
               ].map((tab) => (
                 <button
                   key={tab.id}
+                  aria-pressed={chartView === tab.id}
                   onClick={() => setChartView(tab.id)}
                   className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
                     chartView === tab.id
@@ -408,6 +421,7 @@ function Dashboard() {
               {['7D', '30D', '6M'].map((tf) => (
                 <button
                   key={tf}
+                  aria-pressed={timeframe === tf}
                   onClick={() => setTimeframe(tf)}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold transition-all ${
                     timeframe === tf
@@ -435,7 +449,7 @@ function Dashboard() {
                       <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.25)" />
+                  <CartesianGrid strokeDasharray="2 5" vertical={false} stroke="rgba(148,163,184,0.25)" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
                   <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
                   <Tooltip content={<CustomTooltip />} />
@@ -444,73 +458,52 @@ function Dashboard() {
                 </AreaChart>
               ) : (
                 <BarChart data={chartData} barCategoryGap="28%" margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(148,163,184,0.25)" />
+                  <CartesianGrid strokeDasharray="2 5" vertical={false} stroke="rgba(148,163,184,0.25)" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
                   <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'var(--quiet)' }} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(148,163,184,0.08)' }} />
                   <Bar
                     dataKey={chartView === 'revenue' ? 'revenue' : 'leads'}
                     name={chartView === 'revenue' ? `Revenue (${symbol}K)` : 'Leads'}
-                    fill={chartView === 'revenue' ? '#10b981' : 'hsl(var(--primary-500))'}
-                    radius={[8, 8, 0, 0]}
-                    maxBarSize={44}
-                  />
+                    fill={chartView === 'revenue' ? '#329c85' : '#157665'}
+                    radius={[5, 5, 0, 0]}
+                    maxBarSize={38}
+                    isAnimationActive={false}
+                  >
+                    {chartData.map((bucket, i) => (
+                      <Cell key={bucket.label + i} fill={i === chartData.length - 1 ? 'var(--bar-current)' : 'var(--bar)'} />
+                    ))}
+                  </Bar>
                 </BarChart>
               )}
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* 4-col Funnel Conversion Panel */}
-        <div className="lg:col-span-4 tether-panel p-5 flex flex-col">
-          <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 dark:border-white/[0.06]">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Pipeline by stage</h3>
-              <p className="text-[11px] text-slate-400 mt-0.5">Share of all active leads</p>
-            </div>
-            <button
-              onClick={() => navigate('/pipeline')}
-              className="text-xs font-medium text-primary-600 dark:text-primary-400 hover:underline inline-flex items-center gap-1"
-            >
-              Board <ArrowRight size={12} />
+        <section className="stage-summary">
+          <div className="stage-top">
+            <h3>Pipeline by stage</h3>
+            <button onClick={() => navigate('/pipeline')}>Board <ArrowRight size={14} /></button>
+          </div>
+          <div className="stage-distribution" aria-hidden="true">
+            {funnelStages.filter(s => s.count).map(s => (
+              <span key={s.id} data-stage={s.id} style={{ flex: s.count }} />
+            ))}
+          </div>
+          <div className="stage-grid stage-key"><span>Stage</span><span>Deals</span><span>Value</span></div>
+          {funnelStages.map(stage => (
+            <button key={stage.id} className="stage-grid" data-stage={stage.id}
+              onClick={() => navigate('/pipeline#' + encodeURIComponent(stage.id))}>
+              <span><i />{stageName(stage.id, stage.label)}</span>
+              <span>{stage.count}</span>
+              <span>{money(stage.value)}</span>
             </button>
-          </div>
-
-          <div className="space-y-3 flex-1">
-            {funnelStages.map((stage) => {
-              const stageLeads = activeLeads.filter((l) => l.status === stage.key);
-              const count = stageLeads.length;
-              const val = stageLeads.reduce((s, l) => s + (Number(l.revenue) || 0), 0);
-              const pct = totalLeads > 0 ? Math.round((count / totalLeads) * 100) : 0;
-
-              return (
-                <button
-                  key={stage.key}
-                  onClick={() => navigate('/pipeline')}
-                  className="w-full text-left group hover:bg-slate-50 dark:hover:bg-white/[0.03] p-2 -mx-2 rounded-lg transition-colors"
-                >
-                  <div className="flex items-center justify-between text-xs mb-1.5">
-                    <span className="flex items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
-                      <span className={`w-2 h-2 rounded-full ${stage.dot}`} />
-                      {stageName(stage.key,stage.label)}
-                    </span>
-                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                      <strong className="text-slate-900 dark:text-white">{count}</strong>
-                      {val > 0 ? ` · ${symbol}${Math.round(val / 1000)}K` : ''} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-white/[0.06] overflow-hidden">
-                    <div className={`h-full rounded-full ${stage.dot} transition-all duration-500`} style={{ width: `${pct}%` }} />
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          ))}
+        </section>
       </div>
 
-      {/* Bottom Operational Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* Activity and follow-ups */}
+      <div className="daily-work grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Priority Queue */}
         <div id="priorities" tabIndex={-1} className="lg:col-span-4 tether-panel p-5 flex flex-col">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-white/[0.06]">
@@ -615,10 +608,10 @@ function Dashboard() {
         </div>
 
         {/* Recent Activity */}
-        <div className="lg:col-span-4 tether-panel p-5 flex flex-col">
+        <div className="recent-events lg:col-span-4 tether-panel p-5 flex flex-col">
           <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-white/[0.06]">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent activity</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white"><span className="hidden sm:inline">Recent activity</span><span className="sm:hidden">Recent deals</span></h3>
               <p className="text-[11px] text-slate-400 mt-0.5">Latest timeline updates</p>
             </div>
             <button
@@ -633,23 +626,14 @@ function Dashboard() {
             {recentActivity.length === 0 ? (
               <div className="py-10 text-center text-xs text-slate-400">No activity logged yet.</div>
             ) : (
-              recentActivity.map((activity, i) => (
-                <button
-                  key={i}
-                  onClick={() => navigate(`/leads/${activity.leadId}`)}
-                  className="w-full flex items-start gap-2.5 text-left p-2 -mx-2 rounded-lg hover:bg-slate-50 dark:hover:bg-white/[0.03] transition-colors"
-                >
-                  <div className="w-6 h-6 rounded-md bg-primary-50 dark:bg-primary-500/15 text-primary-600 dark:text-primary-400 flex items-center justify-center flex-shrink-0 mt-0.5">
-                    <Activity size={12} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
-                      {activity.action} · <span className="text-primary-600 dark:text-primary-400">{activity.leadName}</span>
-                    </p>
-                    <p className="text-[11px] text-slate-400 truncate mt-0.5">{activity.note || activity.date}</p>
-                  </div>
-                </button>
-              ))
+              <>
+                <div className="sm:hidden">
+                  {[...latestByLead.values()].map(activity => <DealEvent activity={activity} key={activity.leadId} money={money} />)}
+                </div>
+                <div className="hidden sm:block">
+                  {recentActivity.map((activity, i) => <DealEvent activity={activity} key={i} money={money} />)}
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -801,6 +785,7 @@ function Dashboard() {
         </div>
       </div>
 
+      <button className="mobile-export" onClick={handleExport}><Download size={16} />Export CSV</button>
       <AddLeadModal
         show={showAddLead}
         onClose={() => setShowAddLead(false)}
@@ -811,26 +796,70 @@ function Dashboard() {
   );
 }
 
-function TelemetryCell({ label, value, meta, highlight, onClick }) {
-  const Icon = {'Active Leads':Users,'Win Conversion':TrendingUp,'Closed Revenue':Wallet,'Open Pipeline':GitBranch}[label];
+function DealEvent({ activity, money }) {
+  const navigate = useNavigate();
+  const initials = activity.leadName?.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="metric tether-card p-3 sm:p-5 min-w-0 text-left hover:shadow-md hover:-translate-y-0.5 transition-all group"
-    >
-      <div className="flex items-center justify-between mb-2">
-        <span className="flex gap-2 items-center text-xs font-medium text-slate-600 dark:text-slate-300"><span className="hidden sm:grid place-items-center w-7 h-7 rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/15 dark:text-primary-300"><Icon size={15}/></span>{label}</span>
-        <ArrowUpRight size={14} className="text-slate-300 dark:text-white/20 group-hover:text-primary-500 transition-colors" />
+    <button onClick={() => navigate('/leads/' + activity.leadId)} className="event-row">
+      <span className="event-initials" aria-hidden="true">{initials}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-xs font-medium text-slate-800 dark:text-slate-200 truncate">{activity.leadName}</span>
+        <span className="block text-[11px] text-slate-400 truncate mt-0.5">
+          {activity.action}<span className="hidden sm:inline">{activity.note && ' · ' + activity.note}</span>
+        </span>
+      </span>
+      <span className="event-detail">
+        {activity.dealValue > 0 && <span><span className="sr-only">Deal value </span>{money(activity.dealValue)}</span>}
+        {activity.timestamp > 0 && <time dateTime={new Date(activity.timestamp).toISOString()}>
+          {new Date(activity.timestamp).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+        </time>}
+      </span>
+    </button>
+  );
+}
+
+function MobileRevenue({ data, money, timeframe, onChange }) {
+  // Plot cumulative sales using exact amounts, independent of the desktop chart's K scale.
+  let total = 0;
+  const values = data.map(bucket => (total += bucket.amount));
+  const wins = data.reduce((sum, bucket) => sum + bucket.won, 0);
+  const range = Math.max(1, ...values);
+  const points = values.map((value, i) => [i * 300 / (values.length - 1), 72 - 63 * value / range]);
+  const line = points.map(([x, y], i) => (i ? 'L' : 'M') + x + ' ' + y).join(' ');
+  return (
+    <section className="mobile-revenue" aria-label="Cumulative closed revenue">
+      <div className="revenue-caption">
+        <h2>Closed revenue</h2>
+        <span>{wins} {wins === 1 ? 'deal' : 'deals'} won</span>
       </div>
-      <p
-        className={`text-lg sm:text-[26px] break-words font-bold tracking-tight tabular-nums leading-none ${
-          highlight === 'emerald' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'
-        }`}
-      >
-        {value}
-      </p>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">{meta}</p>
+      <strong aria-live="polite">{money(total)}</strong>
+      <svg viewBox="-4 0 308 82" role="img" aria-label={data.map((b, i) => b.label + ' ' + money(values[i])).join(', ')}>
+        <defs>
+          <linearGradient id="sales-shade" x1="0" y1="0" x2="0" y2="1">
+            <stop stopColor="#355c02" stopOpacity=".28" />
+            <stop offset="1" stopColor="#355c02" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 10H300 M0 41H300 M0 72H300" stroke="currentColor" opacity=".16" strokeDasharray="3 4" />
+        <path d={line + ' V82 H0 Z'} fill="url(#sales-shade)" />
+        <path d={line} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" />
+        <circle cx="300" cy={points.at(-1)[1]} r="4" fill="currentColor" />
+      </svg>
+      <div className="revenue-period">
+        {['7D', '30D', '6M'].map(period => (
+          <button key={period} aria-pressed={timeframe === period} onClick={() => onChange(period)}>{period}</button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SalesMetric({ label, value, meta, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="metric">
+      <span>{label}<ArrowUpRight size={16} aria-hidden="true" /></span>
+      <strong>{value}</strong>
+      <small>{meta}</small>
     </button>
   );
 }

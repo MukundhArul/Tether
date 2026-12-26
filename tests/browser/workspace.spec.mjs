@@ -247,6 +247,13 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
   await go(page, 'Overview');
   await expect(button(page, 'New Lead')).toBeVisible();
   await screenshot(page, 'dashboard');
+  await page.locator('.stage-summary button[data-stage="Negotiating"]').click();
+  await expect(page.getByRole('heading', { name: 'Negotiating', exact: true })).toBeFocused();
+  await button(page, 'New Lead').click();
+  await expect(page.getByPlaceholder('Full name')).toBeVisible();
+  await button(page, 'Cancel').click();
+  await go(page, 'Overview');
+  await expect(button(page, 'Export CSV')).toBeVisible();
   if (real) {
     const download = page.waitForEvent('download');
     await button(page, 'Export CSV').click();
@@ -315,17 +322,36 @@ test('signup, onboarding, lead, note, email log, task, win and reload', async ({
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await go(page, 'Leads');
-  await expect(page.getByRole('navigation')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(page.getByRole('heading', { name: 'Lead directory' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByTitle('Switch to dark mode').click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   for (const section of ['Pipeline', 'Tasks', 'Overview', 'Email', 'Settings']) {
     await go(page, section);
     await expect(page.locator('main h1').first()).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), section).toBeLessThanOrEqual(390);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth), { message: section }).toBeLessThanOrEqual(390);
     if (section === 'Pipeline') await screenshot(page, 'mobile-pipeline');
+    if (section === 'Overview') {
+      const revenue = page.getByRole('region', { name: 'Cumulative closed revenue' });
+      await expect(revenue).toBeVisible();
+      await revenue.getByRole('button', { name: '30D' }).click();
+      await expect(revenue.getByRole('button', { name: '30D' })).toHaveAttribute('aria-pressed', 'true');
+      await revenue.getByRole('button', { name: '7D' }).click();
+      await screenshot(page, 'mobile-dashboard');
+    }
   }
   await page.getByTitle('Switch to light mode').click();
+  await go(page, 'Overview');
+  for (const width of [320, 430]) {
+    await page.setViewportSize({width, height: 820});
+    await expect(page.getByRole('region', {name: 'Cumulative closed revenue'})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await button(page, 'Pipeline').click();
+    await expect(page.getByRole('heading', {name: 'Sales pipeline'})).toBeVisible();
+    await go(page, 'Overview');
+  }
+  await page.setViewportSize({width: 390, height: 844});
+  await screenshot(page, 'mobile-light');
   if (real) await checkRecovery(page, ownerEmail);
   expect(errors).toEqual([]);
 });
@@ -408,4 +434,12 @@ test('populated pipeline moves before the server replies and rolls back failed s
   await expect(stage).toBeEnabled();
   await page.reload();
   await expect(stage).toHaveValue('Contacted');
+
+  await page.getByLabel('Search deals').fill('Sam Reed');
+  await button(page, 'New Lead').click();
+  await page.getByPlaceholder('Full name').fill('Casey Lane');
+  await page.getByPlaceholder('+91 9876543210').fill('2025550167');
+  await button(page, 'Add Lead').click();
+  await expect(page.getByLabel('Search deals')).toHaveValue('');
+  await expect(page.getByLabel('Move Casey Lane to stage')).toHaveValue('New');
 });

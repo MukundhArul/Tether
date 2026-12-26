@@ -1,0 +1,124 @@
+/* Capsule controls share one shape, with larger surfaces reserved for content. */
+.workspace .workspace-link,
+.workspace .app-bar .global-search,
+.workspace .header-tools > .relative:last-child > button,
+.workspace main :is(button.bg-primary-600,button.bg-white.border,button.rounded-lg.border:not(.w-full)),
+.workspace main :is(.board-tools button,.board-tools input,.view-options,.deal-actions select),
+.workspace main .sales-chart :is(button,div:has(> button[aria-pressed])),
+.workspace main .view-switch, .workspace main .view-switch button,
+.workspace main input[type=search],
+.auth-form button[type=submit], .auth-shell .auth-top a {
+  border-radius:999px;
+}
+.workspace main button.bg-primary-600,.workspace main button.bg-white.border {padding-inline:16px}
+.workspace main .deal-actions select {padding-inline:11px}
+.workspace main :is(.sales-chart,.stage-summary,.metric,.tether-panel) {border-radius:19px}
+.workspace main .stage-distribution {border-radius:999px}
+.workspace main .metric {border-radius:21px}
+.workspace .app-bar .global-search {padding-inline:15px}
+.workspace .nav-count {border-radius:999px}
+.workspace main .stage-top button {padding:5px 11px;background:#ffffff14;border-radius:999px}
+.stage-top button:hover {background:#ffffff25}
+.event-row {
+  display:flex;align-items:center;width:100%;gap:10px;text-align:left;
+  border-radius:16px;padding:8px 5px;
+}
+.event-row:hover {background:var(--soft)}
+.event-initials {
+  display:grid;place-items:center;flex:none;width:34px;height:34px;
+  background:#d3eae6;color:#154c43;border-radius:50%;font-size:12px;font-weight:650;
+}
+.event-row:nth-child(3n+2) .event-initials {background:#f9ddbc;color:#744b1e}
+.event-row:nth-child(3n) .event-initials {background:#e1dfef;color:#474369}
+.event-detail {text-align:right;display:grid;font-size:12px;gap:2px;font-weight:600;max-width:42%;overflow-wrap:anywhere}
+.event-detail time {font-size:11px;color:var(--quiet);font-weight:450}
+.mobile-revenue,.mobile-actions,.mobile-export {display:none}
+
+@media (max-width:1023px) {
+  .workspace {--electric:#d1fc43}
+  .workspace-nav {
+    inset:auto 0 max(10px,env(safe-area-inset-bottom));margin:auto;
+    width:min(410px,calc(100% - 24px));border:1px solid var(--line);
+    background:var(--paper);padding:7px;justify-content:space-between;
+    box-shadow:0 5px 24px #00100921;border-radius:999px;
+  }
+  .workspace .workspace-link {
+    flex:0 0 auto;width:clamp(44px,12vw,50px);height:clamp(44px,12vw,50px);
+    justify-content:center;padding:0;color:var(--quiet);position:relative;
+  }
+  .workspace .workspace-link.current {background:var(--electric);color:#111608}
+  .workspace-link > span {display:none}
+  .workspace-link svg {width:21px;height:21px}
+  .workspace-link .nav-count {
+    display:block;position:absolute;top:0;right:0;font-size:10px;line-height:15px;
+    min-width:15px;text-align:center;color:white;background:var(--forest);
+  }
+  .workspace .app-bar .global-search {padding-inline:10px}
+}
+@media(max-width:639px) {
+  .dark .workspace {
+    --canvas:#0c0d0d;--paper:#1b1d1e;--soft:#27292a;
+    --line:#313333;--quiet:#b1b6b4;--ink:#f6f8f7;
+  }
+  .dark .workspace .app-bar {background:var(--canvas);border-color:transparent}
+  .dark .workspace-nav {background:#202223;box-shadow:0 4px 24px #0007}
+  .dark .workspace .workspace-link:not(.current) {color:#e0e4e2}
+  .workspace .header-tools .global-search {width:36px;height:36px;justify-content:center}
+  .workspace .header-tools .global-search svg {width:16px;height:16px}
+  .workspace main {padding-top:12px}
+  .overview {display:flex;flex-direction:column;gap:14px}
+  .workspace .overview > * {margin:0}
+  .daily-heading {order:-6}
+  .daily-heading > div:first-child > div,.daily-heading > div:last-child {display:none}
+  .workspace main .daily-heading h1 {font-size:21px;letter-spacing:-.035em}
+  .workspace main .daily-heading h1+p {margin-top:3px;font-size:12px}
+  .dark .daily-heading p button,.dark .recent-events button:not(.event-row) {color:var(--electric)}
+  .mobile-revenue {
+    order:-5;display:block;background:var(--electric);color:#141a07;
+    padding:17px 19px 13px;border-radius:26px;overflow:hidden;
+  }
+  .revenue-caption {display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;font-weight:550}
+  .revenue-caption span {background:#22350013;border-radius:999px;padding:4px 10px;font-size:12px}
+  .mobile-revenue strong {display:block;font-weight:600;letter-spacing:-.055em;font-size:clamp(29px,9vw,42px);line-height:1.16;overflow-wrap:anywhere}
+  .mobile-revenue svg {display:block;width:100%;max-height:118px;margin:6px 0}
+  .revenue-period {display:flex;gap:6px}
+  .revenue-period button {
+    flex:1;min-height:36px;font-size:12px;font-weight:650;
+    background:#1521000f;border-radius:999px;
+  }
+  .revenue-period button[aria-pressed=true] {background:#151710;color:white}
+  .mobile-actions {order:-4;display:flex;gap:10px}
+  .workspace main .mobile-actions button {min-height:46px}
+  .mobile-actions button,.mobile-export {
+    display:flex;justify-content:center;align-items:center;gap:8px;background:var(--paper);
+    border:1px solid var(--line);color:var(--ink);font-size:14px;font-weight:550;
+    flex:1;min-height:46px;border-radius:999px;
+  }
+  .mobile-actions button:first-child {background:#494de1;border-color:transparent;color:white}
+  .mobile-actions button:active {opacity:.86}
+  .daily-work {display:contents}
+  .workspace main .overview .recent-events.tether-panel {
+    order:-3;padding:0;background:transparent;border:0;box-shadow:none;
+  }
+  .recent-events > div:first-child {padding:5px 2px 0;margin-bottom:10px;border:none}
+  .recent-events > div:first-child p {display:none}
+  .workspace .recent-events .event-row {margin:0 0 7px;background:var(--paper);padding:11px 13px;border-radius:20px}
+  .workspace .recent-events .event-row:hover {background:var(--soft)}
+  .overview .recent-events .event-row:last-child {margin-bottom:0}
+  .overview .recent-events .event-row {padding-block:10px}
+  .workspace main .overview .recent-events > div:first-child {padding-inline:2px}
+  .event-initials {width:37px;height:37px}
+  .event-detail {font-size:13px}
+  .workspace .overview .metrics {order:-2}
+  .dark .overview .metric {background:var(--paper)}
+  .dark .overview .metric:nth-child(2) {background:#68ebbd;color:#0c2c22}
+  .overview .sales-insights {order:1}
+  .overview .mobile-export {order:3}
+  .overview > .grid:not(.metrics) {order:2}
+  .workspace main .board-lane > div:first-child {border-radius:22px 22px 0 0}
+  .workspace main .board-lane > div:nth-child(2) {border-radius:0 0 22px 22px}
+  .workspace main .board-lane [draggable] {border-radius:18px}
+  .workspace main .board-tools input {padding-inline:14px}
+  .workspace main .pipeline-tools > button {padding-inline:11px}
+  .workspace main .settings-page aside button {border-radius:999px}
+}

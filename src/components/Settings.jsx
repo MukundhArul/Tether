@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 const FONT_PREVIEWS = [
+  { id: 'geist', label: 'Geist', desc: 'Default workspace font', sampleStyle: "'Geist Variable', system-ui, sans-serif", specimen: 'Aa · $42,500' },
   { id: 'inter', label: 'Inter', desc: 'Clean neutral UI sans', sampleStyle: "'Inter Variable', system-ui, sans-serif", specimen: 'Aa · $42,500' },
   { id: 'spaceGrotesk', label: 'Space Grotesk', desc: 'Sharp geometric tech', sampleStyle: "'Space Grotesk Variable', system-ui, sans-serif", specimen: 'Aa · $42,500' },
   { id: 'lora', label: 'Lora', desc: 'Warm editorial serif', sampleStyle: "'Lora Variable', Georgia, serif", specimen: 'Aa · $42,500' },
@@ -19,7 +20,7 @@ const FONT_PREVIEWS = [
 const ACCENTS = [
   { id: 'blue', label: 'Blue', hex: '#2563eb' },
   { id: 'indigo', label: 'Indigo', hex: '#4f46e5' },
-  { id: 'green', label: 'Emerald', hex: '#059669' },
+  { id: 'green', label: 'Emerald', hex: '#0f6c59' },
   { id: 'red', label: 'Rose', hex: '#e11d48' },
 ];
 
@@ -267,7 +268,7 @@ function SettingsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
                     { id: 'light', label: 'Light', icon: Sun, previewBg: 'bg-[#f6f8fb]', previewCard: 'bg-white border-slate-200' },
-                    { id: 'dark', label: 'AMOLED Black', icon: Moon, previewBg: 'bg-black', previewCard: 'bg-[#0a0a0a] border-white/15' },
+                    { id: 'dark', label: 'Dark', icon: Moon, previewBg: 'bg-[#101a18]', previewCard: 'bg-[#182522] border-white/15' },
                     { id: 'system', label: 'System', icon: Monitor, previewBg: 'bg-gradient-to-r from-[#f6f8fb] via-[#f6f8fb] to-black', previewCard: 'bg-slate-500/30 border-slate-400/30' },
                   ].map((mode) => {
                     const Icon = mode.icon;

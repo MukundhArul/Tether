@@ -1,33 +1,34 @@
-import { workspaceDisplay } from '../lib/workspaceDisplay';
+import { salesStages as STAGES, workspaceDisplay } from '../lib/workspaceDisplay';
 import React, { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Phone, Mail, Calendar, Building2,
-  AlertTriangle, List, LayoutGrid
+  AlertTriangle, List, LayoutGrid, Plus
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLeads } from '../context/LeadsContext';
 import { generateICS } from '../lib/calendarUtils';
 import { validateOptionalHttpUrl } from '../lib/securityUtils';
 import { getDaysSinceLastActivity } from '../lib/activityUtils';
+import AddLeadModal from './AddLeadModal';
 import LostReasonModal from './LostReasonModal';
-
-const STAGES = [
-  { id: 'New', dot: 'bg-blue-500', bar: 'bg-blue-500', next: 'Contacted' },
-  { id: 'Contacted', dot: 'bg-violet-500', bar: 'bg-violet-500', next: 'Demo/Help Scheduled' },
-  { id: 'Demo/Help Scheduled', label: 'Demo Scheduled', dot: 'bg-amber-500', bar: 'bg-amber-500', next: 'Negotiating' },
-  { id: 'Negotiating', dot: 'bg-orange-500', bar: 'bg-orange-500', next: 'Bought' },
-  { id: 'Bought', dot: 'bg-emerald-500', bar: 'bg-emerald-500', next: null },
-  { id: 'Lost', dot: 'bg-slate-400', bar: 'bg-slate-400', next: null },
-];
 
 function Pipeline() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
+  const target = STAGES.find(stage => hash === '#' + encodeURIComponent(stage.id));
+  React.useEffect(() => {
+    if (!target) return;
+    const heading = document.getElementById('stage-' + target.id);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [target]);
   const { user, currentOrg, orgRole } = useAuth();
   const {money,symbol,stageName} = workspaceDisplay(currentOrg);
   const userId = user?.id;
-  const { leads, updateLeadStatus } = useLeads();
+  const [adding, setAdding] = useState(false);
+  const { leads, addLead, updateLeadStatus } = useLeads();
   const [search, setSearch] = useState('');
   const [mine, setMine] = useState(false);
   const query = search.trim().toLowerCase();
@@ -146,44 +147,38 @@ function Pipeline() {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-[-0.02em]">Sales pipeline</h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Drag a card or use its stage menu to move a deal.
+            {activeLeads.length} {activeLeads.length === 1 ? 'deal' : 'deals'} · {money(totalPipelineValue)} open
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="tether-panel px-3 py-1.5 flex items-center gap-2 text-xs">
-            <span className="text-slate-400">Open Pipeline:</span>
-            <span className="font-mono font-bold text-slate-900 dark:text-white tabular-nums">
-              {money(totalPipelineValue)}
-            </span>
-          </div>
-
-          <div className="flex p-0.5 rounded-lg bg-slate-200/70 dark:bg-white/[0.06] border border-slate-200/60 dark:border-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => setCompactCards(false)}
-              className={`p-1.5 rounded-md transition-colors ${!compactCards ? 'bg-white dark:bg-[#141414] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'}`}
-              title="Detailed cards"
-            >
-              <LayoutGrid size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCompactCards(true)}
-              className={`p-1.5 rounded-md transition-colors ${compactCards ? 'bg-white dark:bg-[#141414] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'}`}
-              title="Compact cards"
-            >
-              <List size={14} />
-            </button>
-          </div>
-        </div>
+        <button type="button" className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold" onClick={() => setAdding(true)}>
+          <Plus size={14} /> New Lead
+        </button>
       </div>
 
-      <div className="board-tools">
+      <div className="board-tools pipeline-tools">
         <input type="search" className="tether-input" placeholder="Search deals…" aria-label="Search deals" value={search} onChange={e => setSearch(e.target.value)} />
         <button type="button" aria-pressed={mine} onClick={() => setMine(!mine)}>Assigned to me</button>
-        <span aria-live="polite">{activeLeads.length} {activeLeads.length === 1 ? 'deal' : 'deals'}</span>
+        <span className="sr-only" aria-live="polite">{activeLeads.length} deals</span>
         {(search || mine) && <button onClick={() => { setSearch(''); setMine(false); }}>Clear filters</button>}
+        <div className="view-options ml-auto flex p-0.5 rounded-lg bg-slate-200/70 dark:bg-white/[0.06] border border-slate-200/60 dark:border-white/[0.06]">
+          <button
+            type="button"
+            onClick={() => setCompactCards(false)}
+            className={`p-1.5 rounded-md transition-colors ${!compactCards ? 'bg-white dark:bg-[#141414] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'}`}
+            aria-pressed={!compactCards} title="Detailed cards"
+          >
+            <LayoutGrid size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompactCards(true)}
+            className={`p-1.5 rounded-md transition-colors ${compactCards ? 'bg-white dark:bg-[#141414] text-slate-900 dark:text-white shadow-xs' : 'text-slate-500 dark:text-slate-400'}`}
+            aria-pressed={compactCards} title="Compact cards"
+          >
+            <List size={14} />
+          </button>
+        </div>
       </div>
       {/* Kanban Board */}
       <div className="kanban overflow-x-auto pb-3">
@@ -193,13 +188,12 @@ function Pipeline() {
             const stageValue = statusLeads.reduce((sum, l) => sum + (Number(l.revenue) || 0), 0);
 
             return (
-              <div key={stage.id} className="board-lane flex flex-col">
+              <div key={stage.id} data-stage={stage.id} className="board-lane flex flex-col">
                 <div className="rounded-t-xl bg-white dark:bg-[#080808] border border-b-0 border-slate-200/85 dark:border-white/[0.1] overflow-hidden">
-                  <div className={`h-1 w-full ${stage.bar}`} />
-                  <div className="px-3.5 py-2.5">
+                  <div className="lane-title px-3.5 py-2.5">
                     <div className="flex items-center gap-2">
-                      <span className={`w-2 h-2 rounded-full ${stage.dot}`} />
-                      <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                      <span className="lane-dot" />
+                      <h3 id={'stage-' + stage.id} tabIndex={-1} className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
                         {stageName(stage.id,stage.label || stage.id)}
                       </h3>
                       <span className="ml-auto font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-white/[0.06] px-1.5 py-0.5 rounded">
@@ -334,7 +328,7 @@ function Pipeline() {
 
                   {statusLeads.length === 0 && (
                     <div className="flex items-center justify-center py-10 text-xs text-slate-400 border border-dashed border-slate-200/80 dark:border-white/[0.08] rounded-lg">
-                      Drop lead here
+                      Drop a deal here
                     </div>
                   )}
                 </div>
@@ -360,6 +354,16 @@ function Pipeline() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <AddLeadModal show={adding} onClose={() => setAdding(false)} leads={leads}
+        onSubmit={async data => {
+          const result = await addLead(data);
+          if (!result) return null;
+          setSearch('');
+          setMine(false);
+          document.getElementById('stage-New')?.scrollIntoView({ block: 'nearest', inline: 'start' });
+          return result;
+        }} />
 
       {/* Invoice Modal */}
       <AnimatePresence>

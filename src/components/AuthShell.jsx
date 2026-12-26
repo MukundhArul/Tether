@@ -21,7 +21,7 @@ export default function AuthShell({ title, subtitle, topRight, children }) {
       </div>
       <aside className="auth-art">
         <div className="auth-copy">
-          <p className="flex items-center gap-3"><span className="h-px w-8 bg-violet-300"/> Tether CRM</p>
+          <p className="flex items-center gap-3"><span className="h-px w-8 bg-lime-200"/> Tether CRM</p>
           <h2>From first hello<br/>to <em>closed deal.</em></h2>
         </div>
         <ThreadArt />

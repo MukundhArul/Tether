@@ -15,3 +15,12 @@ export function workspaceDisplay(org) {
     stageName: (stage, fallback = stage) => org?.stage_labels?.[stage] || fallback,
   };
 }
+
+export const salesStages = [
+  { id: 'New', label: 'New' },
+  { id: 'Contacted', label: 'Contacted' },
+  { id: 'Demo/Help Scheduled', label: 'Demo scheduled' },
+  { id: 'Negotiating', label: 'Negotiating' },
+  { id: 'Bought', label: 'Bought' },
+  { id: 'Lost', label: 'Lost' },
+];

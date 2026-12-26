@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   CheckSquare,
   PanelLeftClose, PanelLeftOpen,
-  GitBranch,
+  Kanban,
   History,
   LayoutDashboard,
   Mail,
@@ -22,7 +22,7 @@ export default function NavigationDock({ collapsed, onToggle }) {
   const items = [
     ['/', LayoutDashboard, 'Overview'],
     ['/leads', Users, 'Leads'],
-    ['/pipeline', GitBranch, 'Pipeline'],
+    ['/pipeline', Kanban, 'Pipeline'],
     ['/tasks', CheckSquare, 'Tasks', count],
     ['/email/templates', Mail, 'Email'],
     ['/email/history', History, 'History'],
@@ -38,8 +38,8 @@ export default function NavigationDock({ collapsed, onToggle }) {
       </div>
       {items.map(([path, Icon, label, badge], index) => (
         <React.Fragment key={path}>
-          {index === 0 && <div className="nav-caption">Workspace</div>}
-          {index === 4 && <div className="nav-caption">Outreach</div>}
+          {index === 0 && <div className="nav-caption">Sales</div>}
+          {index === 4 && <div className="nav-caption">Communication</div>}
           {index === 6 && <div className="nav-divider"/>}
           <NavLink to={path} end={path === '/'} aria-label={label} title={label}
             className={({ isActive }) =>
@@ -50,10 +50,10 @@ export default function NavigationDock({ collapsed, onToggle }) {
           </NavLink>
         </React.Fragment>
       ))}
-      <div className="rail-foot" title={gmail ? gmail.address || 'Connect Gmail in Email' : live ? 'Live email' : 'Emails are logged without sending'}>
+      <NavLink to="/email/templates" className="rail-foot" aria-label="Email connection" title={gmail ? gmail.address || 'Connect Gmail in Email' : live ? 'Live email' : 'Emails are logged without sending'}>
         <span className={'h-2 w-2 rounded-full ' + ((gmail ? gmail.address : live) ? 'bg-emerald-400' : 'bg-amber-300')} />
         <span>{gmail ? (gmail.address ? 'Gmail connected' : 'Connect Gmail') : live ? 'Live email' : 'Log-only email'}</span>
-      </div>
+      </NavLink>
     </nav>
   );
 }
