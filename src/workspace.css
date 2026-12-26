@@ -227,3 +227,17 @@ tr:nth-child(3n) .contact-avatar {color:#c77022;background:#ffaa4529}
   .app-bar .header-tools > .relative:last-child > button {padding-inline:4px}
   .app-bar .header-tools > .relative:last-child > button > span:last-child {max-width:60px}
 }
+
+.deal-board .board-lane > div[data-drop-target] {
+  outline: 2px solid var(--primary, #8062e8);
+  outline-offset: -2px;
+}
+.deal-board [data-dragging] {opacity:.45}
+.deal-board [aria-busy="true"] {cursor:progress}
+@media (prefers-reduced-motion:no-preference) {
+  .deal-board [aria-busy="true"] {animation:deal-arrival 135ms ease-out}
+}
+@keyframes deal-arrival {
+  from {opacity:.75;transform:translateY(-4px)}
+  to {opacity:1;transform:none}
+}

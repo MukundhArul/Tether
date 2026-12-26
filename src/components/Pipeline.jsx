@@ -1,5 +1,5 @@
 import { workspaceDisplay } from '../lib/workspaceDisplay';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -31,11 +31,13 @@ function Pipeline() {
   const [search, setSearch] = useState('');
   const [mine, setMine] = useState(false);
   const query = search.trim().toLowerCase();
+  // Only overlay the stage. Realtime updates to other fields stay visible.
+  const [pending, setPending] = useState({});
   const activeLeads = leads.filter(lead => !lead.archived && (!mine || lead.assigneeId === userId)
-    && (!query || [lead.name, lead.companyName, lead.serviceType, lead.email].some(value => value?.toLowerCase().includes(query))));
-  const [draggedLead, setDraggedLead] = useState(null);
+    && (!query || [lead.name, lead.companyName, lead.serviceType, lead.email].some(value => value?.toLowerCase().includes(query))))
+    .map(lead => pending[lead.id] ? { ...lead, status: pending[lead.id] } : lead);
+  const drag = useRef(null);
   const [toast, setToast] = useState(null);
-  const [dragOverStatus, setDragOverStatus] = useState(null);
   const [invoiceModalTarget, setInvoiceModalTarget] = useState(null);
   const [invoiceUrlInput, setInvoiceUrlInput] = useState('');
   const [invoiceUrlError, setInvoiceUrlError] = useState('');
@@ -50,7 +52,7 @@ function Pipeline() {
     .reduce((sum, l) => sum + (Number(l.revenue) || 0), 0);
 
   const moveLeadToStage = async (lead, newStatus) => {
-    if (!lead || !newStatus || lead.status === newStatus || !isLeadOwner(lead)) return;
+    if (!lead || pending[lead.id] || !newStatus || lead.status === newStatus || !isLeadOwner(lead)) return;
     if (newStatus === 'Bought' && lead.status !== 'Bought') {
       setInvoiceModalTarget(lead);
       return;
@@ -59,32 +61,60 @@ function Pipeline() {
       setLostModalTarget(lead);
       return;
     }
-    if (!await updateLeadStatus(lead.id, newStatus)) return;
+    setPending(prev => ({ ...prev, [lead.id]: newStatus }));
+    try {
+      if (!await updateLeadStatus(lead.id, newStatus)) return;
+    } finally {
+      // The workspace store now has the saved row or the refreshed original.
+      setPending(prev => {
+        const next = { ...prev };
+        delete next[lead.id];
+        return next;
+      });
+    }
     setToast({ name: lead.name, status: newStatus });
     setTimeout(() => setToast(null), 2500);
   };
 
-  const handleDragStart = (e, leadId) => {
-    const lead = leads.find(l => l.id === leadId);
-    if (!isLeadOwner(lead)) {
+  // Native drag events can fire for every child the pointer crosses.
+  // Keep transient highlights off the React render path.
+  const highlight = lane => {
+    const current = drag.current;
+    if (!current || current.lane === lane) return;
+    current.lane?.removeAttribute('data-drop-target');
+    lane?.setAttribute('data-drop-target', '');
+    current.lane = lane;
+  };
+
+  const endDrag = () => {
+    highlight(null);
+    drag.current?.card.removeAttribute('data-dragging');
+    drag.current = null;
+  };
+
+  const handleDragStart = (e, lead) => {
+    if (e.target !== e.currentTarget || pending[lead.id] || !isLeadOwner(lead)) {
       e.preventDefault();
       return;
     }
-    setDraggedLead(leadId);
-    e.dataTransfer.setData('leadId', String(leadId));
+    drag.current = { id: lead.id, card: e.currentTarget, lane: null };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('leadId', String(lead.id));
+    e.currentTarget.setAttribute('data-dragging', '');
   };
 
-  const handleDragOver = (e, status) => {
+  const handleDragOver = e => {
+    if (!drag.current) return;
     e.preventDefault();
-    setDragOverStatus(status);
+    e.dataTransfer.dropEffect = 'move';
+    highlight(e.currentTarget);
   };
 
   const handleDrop = (e, newStatus) => {
+    if (!drag.current) return;
     e.preventDefault();
-    const leadId = parseInt(e.dataTransfer.getData('leadId'), 10);
-    const lead = leads.find(l => l.id === leadId);
-    setDraggedLead(null);
-    setDragOverStatus(null);
+    const lead = leads.find(l => l.id === drag.current.id);
+    endDrag();
     moveLeadToStage(lead, newStatus);
   };
 
@@ -183,13 +213,13 @@ function Pipeline() {
                 </div>
 
                 <div
-                  onDragOver={(e) => handleDragOver(e, stage.id)}
+                  onDragEnter={handleDragOver}
+                  onDragOver={handleDragOver}
                   onDrop={(e) => handleDrop(e, stage.id)}
-                  onDragLeave={() => setDragOverStatus(null)}
-                  className={`flex-1 rounded-b-xl border border-t border-slate-200/85 dark:border-white/[0.1] p-2 space-y-2 transition-colors ${dragOverStatus === stage.id
-                    ? 'bg-primary-50/60 dark:bg-primary-500/10 border-primary-400 dark:border-primary-500/40'
-                    : 'bg-slate-100/60 dark:bg-[#030303]'
-                    }`}
+                  onDragLeave={e => {
+                    if (drag.current?.lane === e.currentTarget && !e.currentTarget.contains(e.relatedTarget)) highlight(null);
+                  }}
+                  className="flex-1 rounded-b-xl border border-t border-slate-200/85 dark:border-white/[0.1] p-2 space-y-2 bg-slate-100/60 dark:bg-[#030303]"
                 >
                   {statusLeads.map((lead) => {
                     const days = lead.timeline?.length ? getDaysSinceLastActivity(lead.timeline) : -1;
@@ -206,13 +236,13 @@ function Pipeline() {
                         key={lead.id}
                         tabIndex={0}
                         onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) navigate('/leads/' + lead.id); }}
-                        draggable={isLeadOwner(lead)}
-                        onDragStart={(e) => handleDragStart(e, lead.id)}
-                        onDragEnd={() => { setDraggedLead(null); setDragOverStatus(null); }}
+                        draggable={isLeadOwner(lead) && !pending[lead.id]}
+                        aria-busy={Boolean(pending[lead.id])}
+                        onDragStart={(e) => handleDragStart(e, lead)}
+                        onDragEnd={endDrag}
                         onClick={() => navigate(`/leads/${lead.id}`)}
                         className={`group bg-white dark:bg-[#0a0a0a] rounded-lg border border-slate-200/80 dark:border-white/[0.09] ${accentBorder} ${compactCards ? 'p-2.5' : 'p-3'
-                          } transition-all ${draggedLead === lead.id ? 'opacity-50 scale-95' : ''
-                          } ${isLeadOwner(lead)
+                          } transition-colors ${isLeadOwner(lead)
                             ? 'hover:border-primary-300 dark:hover:border-primary-500/40 cursor-grab active:cursor-grabbing'
                             : 'opacity-70 cursor-pointer'
                           }`}
@@ -287,11 +317,14 @@ function Pipeline() {
                             </button>
                           )}
                           {isLeadOwner(lead) && (
-                            <select aria-label={'Move '+lead.name+' to stage'} value={stage.id}
-                              onClick={e=>e.stopPropagation()} onChange={e=>moveLeadToStage(lead,e.target.value)}
-                              className="ml-auto min-w-0 max-w-[6rem] bg-transparent text-[11px] font-semibold text-primary-700 dark:text-primary-300">
-                              {STAGES.map(s=><option key={s.id} value={s.id}>{stageName(s.id,s.label || s.id)}</option>)}
-                            </select>
+                            <>
+                              {pending[lead.id] && <span role="status" className="sr-only">Saving…</span>}
+                              <select disabled={Boolean(pending[lead.id])} aria-label={'Move '+lead.name+' to stage'} value={stage.id}
+                                onClick={e=>e.stopPropagation()} onChange={e=>moveLeadToStage(lead,e.target.value)}
+                                className="disabled:opacity-50 ml-auto min-w-0 max-w-[6rem] bg-transparent text-[11px] font-semibold text-primary-700 dark:text-primary-300">
+                                {STAGES.map(s=><option key={s.id} value={s.id}>{stageName(s.id,s.label || s.id)}</option>)}
+                              </select>
+                            </>
                           )}
 
                         </div>

@@ -11,7 +11,7 @@ const screenshot = async (page, name) => {
 };
 
 // Exercise the same React app offline. CI repeats the flow with the Supabase stack.
-async function fixture(page, gmail) {
+async function fixture(page, gmail, extraDeals = 0) {
   if (gmail) {
     await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
       contentType: 'application/javascript',
@@ -110,6 +110,9 @@ async function fixture(page, gmail) {
           timeline: [{ action: 'Lead Created', createdAt: created }],
         };
       });
+      for (let i = 0; i < extraDeals; i++) {
+        rows.lead_snapshots.push({ ...rows.lead_snapshots[i % 4], id: 100 + i, name: 'Deal ' + i });
+      }
       return json(org);
     }
     const list = rows[table] || [];
@@ -362,3 +365,47 @@ async function checkRecovery(page, email) {
   await button(page, 'Sign in').click();
   await expect(button(page, 'New Lead')).toBeVisible();
 }
+
+test('populated pipeline moves before the server replies and rolls back failed saves', async ({ page }) => {
+  test.skip(real, 'Uses a controlled offline write response');
+  await fixture(page, false, 100);
+  await page.goto('/sign-up');
+  await page.getByPlaceholder('johndoe').fill('Alex');
+  await page.locator('input[type=email]').fill('board@example.com');
+  await page.locator('input[type=password]').fill(randomUUID() + '1A!');
+  await button(page, 'Create Account').click();
+  await page.getByPlaceholder('e.g. Acme Corp').fill('Board QA');
+  await page.getByPlaceholder('e.g. B2B SaaS, Consulting').fill('Consulting');
+  await button(page, 'Create Workspace').click();
+  await go(page, 'Pipeline');
+  const stage = page.getByLabel('Move Sam Reed to stage');
+  const card = page.getByRole('heading', { name: 'Sam Reed' });
+  const target = page.getByRole('heading', { name: 'Robin Lane' });
+  await expect(stage).toHaveValue('New');
+  await expect(page.locator('.deal-board h4')).toHaveCount(107);
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**/rest/v1/lead_snapshots*', async route => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    await waiting;
+    return route.fulfill({ status: 403, json: { message: 'Test write denied' },
+      headers: { 'Access-Control-Allow-Origin': '*' } });
+  });
+  try {
+    await card.dragTo(target);
+    await expect(stage).toHaveValue('Contacted');
+    await expect(stage).toBeDisabled();
+    await expect(page.locator('[data-drop-target], [data-dragging]')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByText('Test write denied')).toBeVisible();
+  await expect(stage).toHaveValue('New');
+  await expect(stage).toBeEnabled();
+  await page.unroute('**/rest/v1/lead_snapshots*');
+  await card.dragTo(target);
+  await expect(stage).toHaveValue('Contacted');
+  await expect(stage).toBeEnabled();
+  await page.reload();
+  await expect(stage).toHaveValue('Contacted');
+});
